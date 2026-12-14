@@ -905,6 +905,11 @@ export default function LessonTwoPage() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [notification, setNotification] = useState("");
+
+  function showNotification(message: string) {
+    setNotification(message);
+  }
 
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -1025,6 +1030,7 @@ export default function LessonTwoPage() {
 
     setProjectName("");
     setError("");
+    showNotification("Project created successfully.");
   }
 
   // ========================================
@@ -1039,6 +1045,7 @@ export default function LessonTwoPage() {
           : project
       )
     );
+    showNotification("Project name updated.");
   }
 
   // ========================================
@@ -1051,6 +1058,7 @@ export default function LessonTwoPage() {
         (project) => project.id !== projectId
       )
     );
+    showNotification("Project deleted.");
   }
 
   // ========================================
@@ -1091,6 +1099,7 @@ export default function LessonTwoPage() {
         };
       })
     );
+    showNotification("Task added successfully.");
   }
 
   // ========================================
@@ -1116,6 +1125,7 @@ export default function LessonTwoPage() {
           : project
       )
     );
+    showNotification(`Task status changed to ${status}.`);
   }
 
   // ========================================
@@ -1143,6 +1153,7 @@ export default function LessonTwoPage() {
           : project
       )
     );
+    showNotification("Task updated successfully.");
   }
 
   // ========================================
@@ -1162,6 +1173,7 @@ export default function LessonTwoPage() {
           : project
       )
     );
+    showNotification("Task deleted.");
   }
 
   // ========================================
@@ -1191,6 +1203,7 @@ export default function LessonTwoPage() {
         };
       })
     );
+    showNotification("Next task marked as done.");
   }
 
   // ========================================
@@ -1209,6 +1222,24 @@ export default function LessonTwoPage() {
         <p className="mb-8 mt-2 text-slate-500">
           Manage your projects and monitor your team's progress.
         </p>
+
+        {notification && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-6 flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          >
+            <span>{notification}</span>
+            <button
+              type="button"
+              onClick={() => setNotification("")}
+              aria-label="Dismiss notification"
+              className="rounded-md px-2 py-1 font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {!isLoaded ? (
 
