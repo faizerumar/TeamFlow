@@ -7,10 +7,14 @@ import { useEffect, useState } from "react";
 // 1. TYPESCRIPT DATA STRUCTURES
 // ==========================================
 
+type TaskPriority = "Low" | "Medium" | "High";
+
 type Task = {
   id: number;
   title: string;
   completed: boolean;
+  priority: TaskPriority;
+  dueDate: string;
 };
 
 type Project = {
@@ -24,9 +28,20 @@ type ProjectStatus = "Pending" | "In Progress" | "Completed";
 type ProjectCardProps = {
   project: Project;
   onCompleteTask: (id: number) => void;
-  onAddTask: (projectId: number, title: string) => void;
+  onAddTask: (
+    projectId: number,
+    title: string,
+    priority: TaskPriority,
+    dueDate: string
+  ) => void;
   onToggleTask: (projectId: number, taskId: number) => void;
-  onEditTask: (projectId: number, taskId: number, title: string) => void;
+  onEditTask: (
+    projectId: number,
+    taskId: number,
+    title: string,
+    priority: TaskPriority,
+    dueDate: string
+  ) => void;
   onDeleteTask: (projectId: number, taskId: number) => void;
   onEditProject: (projectId: number, name: string) => void;
   onDeleteProject: (projectId: number) => void;
@@ -44,6 +59,8 @@ const initialProjects: Project[] = [
       id: index + 1,
       title: `Task ${index + 1}`,
       completed: index < 12,
+      priority: "Medium",
+      dueDate: "",
     })),
   },
   {
@@ -53,6 +70,8 @@ const initialProjects: Project[] = [
       id: index + 1,
       title: `Task ${index + 1}`,
       completed: true,
+      priority: "Medium",
+      dueDate: "",
     })),
   },
   {
@@ -62,6 +81,8 @@ const initialProjects: Project[] = [
       id: index + 1,
       title: `Task ${index + 1}`,
       completed: false,
+      priority: "Medium",
+      dueDate: "",
     })),
   },
 ];
@@ -111,6 +132,16 @@ function migrateProjects(value: unknown): Project[] | null {
           id: task.id,
           title: task.title,
           completed: task.completed,
+          priority:
+            task.priority === "Low" ||
+            task.priority === "Medium" ||
+            task.priority === "High"
+              ? task.priority
+              : "Medium",
+          dueDate:
+            typeof task.dueDate === "string"
+              ? task.dueDate
+              : "",
         });
       }
 
@@ -145,6 +176,8 @@ function migrateProjects(value: unknown): Project[] | null {
         id: index + 1,
         title: `Task ${index + 1}`,
         completed: index < completedTasks,
+        priority: "Medium",
+        dueDate: "",
       })),
     });
   }
@@ -191,6 +224,40 @@ function validateTaskTitle(title: string): string | null {
 }
 
 // ==========================================
+// 5A. TASK DATE AND PRIORITY HELPERS
+// ==========================================
+
+function isTaskOverdue(task: Task): boolean {
+  if (!task.dueDate || task.completed) return false;
+
+  const now = new Date();
+  const today =
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+  // ISO date strings can be compared safely in YYYY-MM-DD format.
+  return task.dueDate < today;
+}
+
+function formatDueDate(date: string): string {
+  if (!date) return "";
+
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString();
+}
+
+function getPriorityClasses(priority: TaskPriority): string {
+  if (priority === "High") {
+    return "bg-red-100 text-red-700";
+  }
+
+  if (priority === "Low") {
+    return "bg-green-100 text-green-700";
+  }
+
+  return "bg-amber-100 text-amber-700";
+}
+
+// ==========================================
 // 6. PROJECT STATUS HELPER
 // ==========================================
 
@@ -227,10 +294,18 @@ function ProjectCard({
   onDeleteProject,
 }: ProjectCardProps) {
   const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newTaskPriority, setNewTaskPriority] =
+    useState<TaskPriority>("Medium");
+  const [newTaskDueDate, setNewTaskDueDate] = useState("");
+  const [taskPriorityFilter, setTaskPriorityFilter] =
+    useState<"All" | TaskPriority>("All");
   const [taskError, setTaskError] = useState("");
 
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
   const [editingTaskTitle, setEditingTaskTitle] = useState("");
+  const [editingTaskPriority, setEditingTaskPriority] =
+    useState<TaskPriority>("Medium");
+  const [editingTaskDueDate, setEditingTaskDueDate] = useState("");
 
   const [isEditingProject, setIsEditingProject] = useState(false);
   const [editingProjectName, setEditingProjectName] = useState(project.name);
@@ -259,9 +334,16 @@ function ProjectCard({
       return;
     }
 
-    onAddTask(project.id, newTaskTitle.trim());
+    onAddTask(
+      project.id,
+      newTaskTitle.trim(),
+      newTaskPriority,
+      newTaskDueDate
+    );
 
     setNewTaskTitle("");
+    setNewTaskPriority("Medium");
+    setNewTaskDueDate("");
     setTaskError("");
   }
 
@@ -278,10 +360,18 @@ function ProjectCard({
       return;
     }
 
-    onEditTask(project.id, taskId, editingTaskTitle.trim());
+    onEditTask(
+      project.id,
+      taskId,
+      editingTaskTitle.trim(),
+      editingTaskPriority,
+      editingTaskDueDate
+    );
 
     setEditingTaskId(null);
     setEditingTaskTitle("");
+    setEditingTaskPriority("Medium");
+    setEditingTaskDueDate("");
     setTaskError("");
   }
 
@@ -434,9 +524,45 @@ function ProjectCard({
           Project Tasks
         </h4>
 
+        <div className="mb-3">
+          <label
+            htmlFor={`priority-filter-${project.id}`}
+            className="mb-1 block text-xs font-medium text-slate-600"
+          >
+            Filter tasks by priority
+          </label>
+          <select
+            id={`priority-filter-${project.id}`}
+            value={taskPriorityFilter}
+            onChange={(event) =>
+              setTaskPriorityFilter(event.target.value as "All" | TaskPriority)
+            }
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+          >
+            <option value="All">All priorities</option>
+            <option value="High">High priority</option>
+            <option value="Medium">Medium priority</option>
+            <option value="Low">Low priority</option>
+          </select>
+        </div>
+
         <div className="space-y-2">
 
-          {project.tasks.map((task) => (
+          {project.tasks.filter((task) =>
+            taskPriorityFilter === "All" ||
+            task.priority === taskPriorityFilter
+          ).length === 0 && (
+            <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
+              No tasks match this priority filter.
+            </p>
+          )}
+
+          {project.tasks
+            .filter((task) =>
+              taskPriorityFilter === "All" ||
+              task.priority === taskPriorityFilter
+            )
+            .map((task) => (
 
             <div
               key={task.id}
@@ -464,6 +590,38 @@ function ProjectCard({
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
                   />
 
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                        Priority
+                      </label>
+                      <select
+                        value={editingTaskPriority}
+                        onChange={(event) =>
+                          setEditingTaskPriority(event.target.value as TaskPriority)
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                      >
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                        Due date
+                      </label>
+                      <input
+                        type="date"
+                        value={editingTaskDueDate}
+                        onChange={(event) =>
+                          setEditingTaskDueDate(event.target.value)
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+
                   <div className="flex gap-2">
 
                     <button
@@ -478,6 +636,8 @@ function ProjectCard({
                       onClick={() => {
                         setEditingTaskId(null);
                         setEditingTaskTitle("");
+                        setEditingTaskPriority("Medium");
+                        setEditingTaskDueDate("");
                         setTaskError("");
                       }}
                       className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-300"
@@ -512,11 +672,19 @@ function ProjectCard({
                     {task.title}
                   </span>
 
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${getPriorityClasses(task.priority)}`}
+                  >
+                    {task.priority}
+                  </span>
+
                   <button
                     type="button"
                     onClick={() => {
                       setEditingTaskId(task.id);
                       setEditingTaskTitle(task.title);
+                      setEditingTaskPriority(task.priority);
+                      setEditingTaskDueDate(task.dueDate);
                       setTaskError("");
                     }}
                     aria-label={`Edit ${task.title}`}
@@ -548,6 +716,19 @@ function ProjectCard({
 
               )}
 
+              {editingTaskId !== task.id && (
+                <div className="mt-2 pl-6 text-xs">
+                  {task.dueDate ? (
+                    <span className={isTaskOverdue(task) ? "font-semibold text-red-600" : "text-slate-500"}>
+                      {isTaskOverdue(task) ? "Overdue · " : "Due · "}
+                      {formatDueDate(task.dueDate)}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">No due date</span>
+                  )}
+                </div>
+              )}
+
             </div>
 
           ))}
@@ -566,7 +747,7 @@ function ProjectCard({
 
         <form
           onSubmit={handleAddTask}
-          className="mt-4 flex flex-col gap-2 sm:flex-row"
+          className="mt-4 grid gap-2 sm:grid-cols-2"
         >
 
           <input
@@ -579,12 +760,33 @@ function ProjectCard({
             placeholder="Enter a new task"
             maxLength={100}
             aria-label="New task title"
-            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+            className="min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 sm:col-span-2"
+          />
+
+          <select
+            value={newTaskPriority}
+            onChange={(event) =>
+              setNewTaskPriority(event.target.value as TaskPriority)
+            }
+            aria-label="New task priority"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+          >
+            <option value="Low">Low priority</option>
+            <option value="Medium">Medium priority</option>
+            <option value="High">High priority</option>
+          </select>
+
+          <input
+            type="date"
+            value={newTaskDueDate}
+            onChange={(event) => setNewTaskDueDate(event.target.value)}
+            aria-label="New task due date"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
 
           <button
             type="submit"
-            className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
+            className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 sm:col-span-2"
           >
             + Add Task
           </button>
@@ -729,6 +931,8 @@ export default function LessonTwoPage() {
         id: index + 1,
         title: `Task ${index + 1}`,
         completed: false,
+        priority: "Medium",
+        dueDate: "",
       })),
     };
 
@@ -771,7 +975,12 @@ export default function LessonTwoPage() {
   // 16. ADD INDIVIDUAL TASK
   // ========================================
 
-  function addTask(projectId: number, title: string) {
+  function addTask(
+    projectId: number,
+    title: string,
+    priority: TaskPriority,
+    dueDate: string
+  ) {
     setProjects((currentProjects) =>
       currentProjects.map((project) => {
         if (project.id !== projectId) {
@@ -792,6 +1001,8 @@ export default function LessonTwoPage() {
               id: nextId,
               title,
               completed: false,
+              priority,
+              dueDate,
             },
           ],
         };
@@ -827,7 +1038,9 @@ export default function LessonTwoPage() {
   function editTask(
     projectId: number,
     taskId: number,
-    title: string
+    title: string,
+    priority: TaskPriority,
+    dueDate: string
   ) {
     setProjects((currentProjects) =>
       currentProjects.map((project) =>
@@ -836,7 +1049,7 @@ export default function LessonTwoPage() {
               ...project,
               tasks: project.tasks.map((task) =>
                 task.id === taskId
-                  ? { ...task, title }
+                  ? { ...task, title, priority, dueDate }
                   : task
               ),
             }

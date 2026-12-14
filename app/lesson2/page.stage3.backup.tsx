@@ -1,0 +1,1139 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+
+// ==========================================
+// 1. TYPESCRIPT DATA STRUCTURES
+// ==========================================
+
+type Task = {
+  id: number;
+  title: string;
+  completed: boolean;
+};
+
+type Project = {
+  id: number;
+  name: string;
+  tasks: Task[];
+};
+
+type ProjectStatus = "Pending" | "In Progress" | "Completed";
+
+type ProjectCardProps = {
+  project: Project;
+  onCompleteTask: (id: number) => void;
+  onAddTask: (projectId: number, title: string) => void;
+  onToggleTask: (projectId: number, taskId: number) => void;
+  onEditTask: (projectId: number, taskId: number, title: string) => void;
+  onDeleteTask: (projectId: number, taskId: number) => void;
+  onEditProject: (projectId: number, name: string) => void;
+  onDeleteProject: (projectId: number) => void;
+};
+
+// ==========================================
+// 2. INITIAL PROJECT DATA
+// ==========================================
+
+const initialProjects: Project[] = [
+  {
+    id: 1,
+    name: "TeamFlow",
+    tasks: Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1,
+      title: `Task ${index + 1}`,
+      completed: index < 12,
+    })),
+  },
+  {
+    id: 2,
+    name: "Website Redesign",
+    tasks: Array.from({ length: 15 }, (_, index) => ({
+      id: index + 1,
+      title: `Task ${index + 1}`,
+      completed: true,
+    })),
+  },
+  {
+    id: 3,
+    name: "Mobile Application",
+    tasks: Array.from({ length: 10 }, (_, index) => ({
+      id: index + 1,
+      title: `Task ${index + 1}`,
+      completed: false,
+    })),
+  },
+];
+
+// ==========================================
+// 3. DATA VALIDATION AND MIGRATION
+// ==========================================
+
+function isRecord(
+  value: unknown
+): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function migrateProjects(value: unknown): Project[] | null {
+  if (!Array.isArray(value)) return null;
+
+  const migratedProjects: Project[] = [];
+
+  for (const project of value) {
+    if (
+      !isRecord(project) ||
+      typeof project.id !== "number" ||
+      !Number.isInteger(project.id) ||
+      typeof project.name !== "string" ||
+      !project.name.trim()
+    ) {
+      return null;
+    }
+
+    if (Array.isArray(project.tasks)) {
+      const validTasks: Task[] = [];
+
+      for (const task of project.tasks) {
+        if (
+          !isRecord(task) ||
+          typeof task.id !== "number" ||
+          !Number.isInteger(task.id) ||
+          typeof task.title !== "string" ||
+          !task.title.trim() ||
+          typeof task.completed !== "boolean"
+        ) {
+          return null;
+        }
+
+        validTasks.push({
+          id: task.id,
+          title: task.title,
+          completed: task.completed,
+        });
+      }
+
+      migratedProjects.push({
+        id: project.id,
+        name: project.name.trim(),
+        tasks: validTasks,
+      });
+
+      continue;
+    }
+
+    const totalTasks = project.tasks;
+    const completedTasks = project.completedTasks;
+
+    if (
+      typeof totalTasks !== "number" ||
+      typeof completedTasks !== "number" ||
+      !Number.isInteger(totalTasks) ||
+      !Number.isInteger(completedTasks) ||
+      totalTasks < 0 ||
+      completedTasks < 0 ||
+      completedTasks > totalTasks
+    ) {
+      return null;
+    }
+
+    migratedProjects.push({
+      id: project.id,
+      name: project.name.trim(),
+      tasks: Array.from({ length: totalTasks }, (_, index) => ({
+        id: index + 1,
+        title: `Task ${index + 1}`,
+        completed: index < completedTasks,
+      })),
+    });
+  }
+
+  return migratedProjects;
+}
+
+// ==========================================
+// 4. PROJECT NAME VALIDATION
+// ==========================================
+
+function validateProjectName(name: string): string | null {
+  const trimmedName = name.trim();
+
+  if (!trimmedName) return "Project name is required.";
+
+  if (trimmedName.length < 3) {
+    return "Project name must contain at least 3 characters.";
+  }
+
+  if (trimmedName.length > 50) {
+    return "Project name cannot exceed 50 characters.";
+  }
+
+  return null;
+}
+
+// ==========================================
+// 5. TASK TITLE VALIDATION
+// ==========================================
+
+function validateTaskTitle(title: string): string | null {
+  const trimmedTitle = title.trim();
+
+  if (!trimmedTitle) {
+    return "Task title is required.";
+  }
+
+  if (trimmedTitle.length > 100) {
+    return "Task title cannot exceed 100 characters.";
+  }
+
+  return null;
+}
+
+// ==========================================
+// 6. PROJECT STATUS HELPER
+// ==========================================
+
+function getProjectStatus(project: Project): ProjectStatus {
+  const totalTasks = project.tasks.length;
+
+  const completedTasks = project.tasks.filter(
+    (task) => task.completed
+  ).length;
+
+  if (totalTasks > 0 && completedTasks === totalTasks) {
+    return "Completed";
+  }
+
+  if (completedTasks === 0) {
+    return "Pending";
+  }
+
+  return "In Progress";
+}
+
+// ==========================================
+// 7. PROJECT CARD COMPONENT
+// ==========================================
+
+function ProjectCard({
+  project,
+  onCompleteTask,
+  onAddTask,
+  onToggleTask,
+  onEditTask,
+  onDeleteTask,
+  onEditProject,
+  onDeleteProject,
+}: ProjectCardProps) {
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [taskError, setTaskError] = useState("");
+
+  const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
+  const [editingTaskTitle, setEditingTaskTitle] = useState("");
+
+  const [isEditingProject, setIsEditingProject] = useState(false);
+  const [editingProjectName, setEditingProjectName] = useState(project.name);
+  const [projectError, setProjectError] = useState("");
+
+  const totalTasks = project.tasks.length;
+
+  const completedTasks = project.tasks.filter(
+    (task) => task.completed
+  ).length;
+
+  const progress =
+    totalTasks === 0
+      ? 0
+      : Math.round((completedTasks / totalTasks) * 100);
+
+  const status = getProjectStatus(project);
+
+  function handleAddTask(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const validationError = validateTaskTitle(newTaskTitle);
+
+    if (validationError) {
+      setTaskError(validationError);
+      return;
+    }
+
+    onAddTask(project.id, newTaskTitle.trim());
+
+    setNewTaskTitle("");
+    setTaskError("");
+  }
+
+  function handleEditTask(
+    event: React.FormEvent<HTMLFormElement>,
+    taskId: number
+  ) {
+    event.preventDefault();
+
+    const validationError = validateTaskTitle(editingTaskTitle);
+
+    if (validationError) {
+      setTaskError(validationError);
+      return;
+    }
+
+    onEditTask(project.id, taskId, editingTaskTitle.trim());
+
+    setEditingTaskId(null);
+    setEditingTaskTitle("");
+    setTaskError("");
+  }
+
+  function handleEditProject(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const validationError = validateProjectName(editingProjectName);
+
+    if (validationError) {
+      setProjectError(validationError);
+      return;
+    }
+
+    onEditProject(project.id, editingProjectName.trim());
+
+    setIsEditingProject(false);
+    setProjectError("");
+  }
+
+  function handleDeleteProject() {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${project.name}" and all its tasks? This action cannot be undone.`
+    );
+
+    if (confirmed) {
+      onDeleteProject(project.id);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-slate-100 p-5">
+
+      {/* PROJECT HEADER */}
+
+      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+
+        <div className="min-w-0 flex-1">
+
+          {isEditingProject ? (
+            <form onSubmit={handleEditProject} className="space-y-2">
+
+              <input
+                type="text"
+                value={editingProjectName}
+                onChange={(event) => {
+                  setEditingProjectName(event.target.value);
+                  setProjectError("");
+                }}
+                maxLength={50}
+                autoFocus
+                aria-label="New project name"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+              />
+
+              {projectError && (
+                <p className="text-xs text-red-600">
+                  {projectError}
+                </p>
+              )}
+
+              <div className="flex gap-2">
+
+                <button
+                  type="submit"
+                  className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                >
+                  Save Name
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditingProject(false);
+                    setEditingProjectName(project.name);
+                    setProjectError("");
+                  }}
+                  className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-300"
+                >
+                  Cancel
+                </button>
+
+              </div>
+            </form>
+          ) : (
+            <>
+              <h3 className="break-words font-semibold text-slate-900">
+                {project.name}
+              </h3>
+
+              <p className="text-sm text-slate-500">
+                {status}
+              </p>
+            </>
+          )}
+
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+
+          <span className="font-bold text-blue-600">
+            {progress}%
+          </span>
+
+          {!isEditingProject && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingProjectName(project.name);
+                  setIsEditingProject(true);
+                  setProjectError("");
+                }}
+                className="rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
+              >
+                Edit
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDeleteProject}
+                className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
+              >
+                Delete
+              </button>
+            </>
+          )}
+
+        </div>
+
+      </div>
+
+      {/* PROGRESS BAR */}
+
+      <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+        <div
+          className="h-full rounded-full bg-blue-600 transition-all"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+
+      <p className="mt-3 text-sm text-slate-500">
+        {completedTasks} of {totalTasks} tasks completed
+      </p>
+
+      {/* INDIVIDUAL TASKS */}
+
+      <div className="mt-5">
+
+        <h4 className="mb-3 text-sm font-semibold text-slate-700">
+          Project Tasks
+        </h4>
+
+        <div className="space-y-2">
+
+          {project.tasks.map((task) => (
+
+            <div
+              key={task.id}
+              className="rounded-lg bg-slate-50 p-3"
+            >
+
+              {editingTaskId === task.id ? (
+
+                <form
+                  onSubmit={(event) =>
+                    handleEditTask(event, task.id)
+                  }
+                  className="flex flex-col gap-2"
+                >
+                  <input
+                    type="text"
+                    value={editingTaskTitle}
+                    onChange={(event) => {
+                      setEditingTaskTitle(event.target.value);
+                      setTaskError("");
+                    }}
+                    maxLength={100}
+                    autoFocus
+                    aria-label="Edit task title"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+
+                  <div className="flex gap-2">
+
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                    >
+                      Save
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingTaskId(null);
+                        setEditingTaskTitle("");
+                        setTaskError("");
+                      }}
+                      className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-300"
+                    >
+                      Cancel
+                    </button>
+
+                  </div>
+                </form>
+
+              ) : (
+
+                <div className="flex items-center gap-2">
+
+                  <input
+                    type="checkbox"
+                    checked={task.completed}
+                    onChange={() =>
+                      onToggleTask(project.id, task.id)
+                    }
+                    aria-label={`Mark ${task.title} as ${task.completed ? "incomplete" : "complete"}`}
+                    className="h-4 w-4 cursor-pointer accent-blue-600"
+                  />
+
+                  <span
+                    className={`min-w-0 flex-1 break-words text-sm ${
+                      task.completed
+                        ? "text-slate-400 line-through"
+                        : "text-slate-700"
+                    }`}
+                  >
+                    {task.title}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTaskId(task.id);
+                      setEditingTaskTitle(task.title);
+                      setTaskError("");
+                    }}
+                    aria-label={`Edit ${task.title}`}
+                    title="Edit task"
+                    className="rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Are you sure you want to delete "${task.title}"?`
+                        )
+                      ) {
+                        onDeleteTask(project.id, task.id);
+                      }
+                    }}
+                    aria-label={`Delete ${task.title}`}
+                    title="Delete task"
+                    className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
+                  >
+                    Delete
+                  </button>
+
+                </div>
+
+              )}
+
+            </div>
+
+          ))}
+
+        </div>
+
+        {/* TASK ERROR */}
+
+        {taskError && (
+          <p className="mt-2 text-sm text-red-600">
+            {taskError}
+          </p>
+        )}
+
+        {/* ADD TASK FORM */}
+
+        <form
+          onSubmit={handleAddTask}
+          className="mt-4 flex flex-col gap-2 sm:flex-row"
+        >
+
+          <input
+            type="text"
+            value={newTaskTitle}
+            onChange={(event) => {
+              setNewTaskTitle(event.target.value);
+              setTaskError("");
+            }}
+            placeholder="Enter a new task"
+            maxLength={100}
+            aria-label="New task title"
+            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+          />
+
+          <button
+            type="submit"
+            className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
+          >
+            + Add Task
+          </button>
+
+        </form>
+
+      </div>
+
+      {/* COMPLETE ONE TASK */}
+
+      <button
+        type="button"
+        onClick={() => onCompleteTask(project.id)}
+        disabled={completedTasks >= totalTasks}
+        className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+      >
+        Complete One Task
+      </button>
+
+    </div>
+  );
+}
+
+// ==========================================
+// 8. MAIN DASHBOARD
+// ==========================================
+
+export default function LessonTwoPage() {
+
+  const [projects, setProjects] =
+    useState<Project[]>(initialProjects);
+
+  const [projectName, setProjectName] = useState("");
+  const [error, setError] = useState("");
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  // ========================================
+  // 9. LOAD PROJECTS
+  // ========================================
+
+  useEffect(() => {
+    try {
+      const savedProjects = localStorage.getItem(
+        "teamflow-projects"
+      );
+
+      if (savedProjects !== null) {
+        const parsed: unknown = JSON.parse(savedProjects);
+
+        const migrated = migrateProjects(parsed);
+
+        if (migrated !== null) {
+          setProjects(migrated);
+        } else {
+          console.error("Invalid saved project data.");
+        }
+      }
+    } catch {
+      console.error("Unable to load saved projects.");
+    } finally {
+      setIsLoaded(true);
+    }
+  }, []);
+
+  // ========================================
+  // 10. SAVE PROJECTS
+  // ========================================
+
+  useEffect(() => {
+    if (!isLoaded) return;
+
+    try {
+      localStorage.setItem(
+        "teamflow-projects",
+        JSON.stringify(projects)
+      );
+    } catch {
+      console.error("Unable to save projects.");
+    }
+  }, [projects, isLoaded]);
+
+  // ========================================
+  // 11. DASHBOARD STATISTICS
+  // ========================================
+
+  const totalProjects = projects.length;
+
+  const totalTasks = projects.reduce(
+    (total, project) => total + project.tasks.length,
+    0
+  );
+
+  const completedTasks = projects.reduce(
+    (total, project) =>
+      total +
+      project.tasks.filter((task) => task.completed).length,
+    0
+  );
+
+  // ========================================
+  // 12. SEARCH AND FILTER PROJECTS
+  // ========================================
+
+  const filteredProjects = projects.filter((project) => {
+    const matchesSearch = project.name
+      .toLowerCase()
+      .includes(searchTerm.trim().toLowerCase());
+
+    const matchesStatus =
+      statusFilter === "All" ||
+      getProjectStatus(project) === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
+
+  // ========================================
+  // 13. ADD PROJECT
+  // ========================================
+
+  function addProject() {
+    const validationError = validateProjectName(projectName);
+
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    const newProjectId =
+      projects.reduce(
+        (maximum, project) => Math.max(maximum, project.id),
+        0
+      ) + 1;
+
+    const newProject: Project = {
+      id: newProjectId,
+      name: projectName.trim(),
+      tasks: Array.from({ length: 5 }, (_, index) => ({
+        id: index + 1,
+        title: `Task ${index + 1}`,
+        completed: false,
+      })),
+    };
+
+    setProjects((currentProjects) => [
+      ...currentProjects,
+      newProject,
+    ]);
+
+    setProjectName("");
+    setError("");
+  }
+
+  // ========================================
+  // 14. EDIT PROJECT NAME
+  // ========================================
+
+  function editProject(projectId: number, name: string) {
+    setProjects((currentProjects) =>
+      currentProjects.map((project) =>
+        project.id === projectId
+          ? { ...project, name }
+          : project
+      )
+    );
+  }
+
+  // ========================================
+  // 15. DELETE PROJECT
+  // ========================================
+
+  function deleteProject(projectId: number) {
+    setProjects((currentProjects) =>
+      currentProjects.filter(
+        (project) => project.id !== projectId
+      )
+    );
+  }
+
+  // ========================================
+  // 16. ADD INDIVIDUAL TASK
+  // ========================================
+
+  function addTask(projectId: number, title: string) {
+    setProjects((currentProjects) =>
+      currentProjects.map((project) => {
+        if (project.id !== projectId) {
+          return project;
+        }
+
+        const nextId =
+          project.tasks.reduce(
+            (maximum, task) => Math.max(maximum, task.id),
+            0
+          ) + 1;
+
+        return {
+          ...project,
+          tasks: [
+            ...project.tasks,
+            {
+              id: nextId,
+              title,
+              completed: false,
+            },
+          ],
+        };
+      })
+    );
+  }
+
+  // ========================================
+  // 17. COMPLETE OR REOPEN TASK
+  // ========================================
+
+  function toggleTask(projectId: number, taskId: number) {
+    setProjects((currentProjects) =>
+      currentProjects.map((project) =>
+        project.id === projectId
+          ? {
+              ...project,
+              tasks: project.tasks.map((task) =>
+                task.id === taskId
+                  ? { ...task, completed: !task.completed }
+                  : task
+              ),
+            }
+          : project
+      )
+    );
+  }
+
+  // ========================================
+  // 18. EDIT INDIVIDUAL TASK
+  // ========================================
+
+  function editTask(
+    projectId: number,
+    taskId: number,
+    title: string
+  ) {
+    setProjects((currentProjects) =>
+      currentProjects.map((project) =>
+        project.id === projectId
+          ? {
+              ...project,
+              tasks: project.tasks.map((task) =>
+                task.id === taskId
+                  ? { ...task, title }
+                  : task
+              ),
+            }
+          : project
+      )
+    );
+  }
+
+  // ========================================
+  // 19. DELETE INDIVIDUAL TASK
+  // ========================================
+
+  function deleteTask(projectId: number, taskId: number) {
+    setProjects((currentProjects) =>
+      currentProjects.map((project) =>
+        project.id === projectId
+          ? {
+              ...project,
+              tasks: project.tasks.filter(
+                (task) => task.id !== taskId
+              ),
+            }
+          : project
+      )
+    );
+  }
+
+  // ========================================
+  // 20. COMPLETE ONE TASK
+  // ========================================
+
+  function completeTask(projectId: number) {
+    setProjects((currentProjects) =>
+      currentProjects.map((project) => {
+        if (project.id !== projectId) {
+          return project;
+        }
+
+        const nextTask = project.tasks.find(
+          (task) => !task.completed
+        );
+
+        if (!nextTask) return project;
+
+        return {
+          ...project,
+          tasks: project.tasks.map((task) =>
+            task.id === nextTask.id
+              ? { ...task, completed: true }
+              : task
+          ),
+        };
+      })
+    );
+  }
+
+  // ========================================
+  // 21. DASHBOARD UI
+  // ========================================
+
+  return (
+    <main className="min-h-screen bg-slate-100 p-6 md:p-8">
+
+      <div className="mx-auto max-w-5xl">
+
+        <h1 className="text-3xl font-bold text-slate-900">
+          TeamFlow Dashboard
+        </h1>
+
+        <p className="mb-8 mt-2 text-slate-500">
+          Manage your projects and monitor your team's progress.
+        </p>
+
+        {!isLoaded ? (
+
+          <p className="text-slate-500">
+            Loading projects...
+          </p>
+
+        ) : (
+
+          <>
+
+            {/* DASHBOARD STATISTICS */}
+
+            <div className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+
+              <div className="rounded-xl bg-white p-6 shadow-sm">
+                <p className="text-sm text-slate-500">
+                  Total Projects
+                </p>
+
+                <h2 className="mt-2 text-3xl font-bold">
+                  {totalProjects}
+                </h2>
+              </div>
+
+              <div className="rounded-xl bg-white p-6 shadow-sm">
+                <p className="text-sm text-slate-500">
+                  Total Tasks
+                </p>
+
+                <h2 className="mt-2 text-3xl font-bold">
+                  {totalTasks}
+                </h2>
+              </div>
+
+              <div className="rounded-xl bg-white p-6 shadow-sm">
+                <p className="text-sm text-slate-500">
+                  Completed Tasks
+                </p>
+
+                <h2 className="mt-2 text-3xl font-bold">
+                  {completedTasks}
+                </h2>
+              </div>
+
+            </div>
+
+            {/* CREATE NEW PROJECT */}
+
+            <section className="mb-8 rounded-xl bg-white p-6 shadow-sm">
+
+              <h2 className="mb-4 text-xl font-bold">
+                Create New Project
+              </h2>
+
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  addProject();
+                }}
+                className="flex flex-col gap-3 sm:flex-row"
+              >
+
+                <input
+                  type="text"
+                  value={projectName}
+                  onChange={(event) => {
+                    setProjectName(event.target.value);
+                    setError("");
+                  }}
+                  placeholder="Enter project name"
+                  maxLength={50}
+                  aria-label="New project name"
+                  className="flex-1 rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
+                />
+
+                <button
+                  type="submit"
+                  className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
+                >
+                  + Add Project
+                </button>
+
+              </form>
+
+              {error && (
+                <p className="mt-2 text-sm text-red-600">
+                  {error}
+                </p>
+              )}
+
+              <p className="mt-2 text-xs text-slate-400">
+                Each new project starts with 5 tasks.
+              </p>
+
+            </section>
+
+            {/* PROJECT LIST */}
+
+            <section className="rounded-xl bg-white p-6 shadow-sm">
+
+              <h2 className="mb-5 text-xl font-bold">
+                My Projects
+              </h2>
+
+              {/* SEARCH AND FILTER CONTROLS */}
+
+              <div className="mb-6 grid gap-3 sm:grid-cols-2">
+
+                <div>
+                  <label
+                    htmlFor="project-search"
+                    className="mb-1 block text-sm font-medium text-slate-700"
+                  >
+                    Search Projects
+                  </label>
+
+                  <input
+                    id="project-search"
+                    type="search"
+                    value={searchTerm}
+                    onChange={(event) =>
+                      setSearchTerm(event.target.value)
+                    }
+                    placeholder="Search by project name..."
+                    className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="project-status"
+                    className="mb-1 block text-sm font-medium text-slate-700"
+                  >
+                    Filter by Status
+                  </label>
+
+                  <select
+                    id="project-status"
+                    value={statusFilter}
+                    onChange={(event) =>
+                      setStatusFilter(event.target.value)
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none focus:border-blue-500"
+                  >
+                    <option value="All">All Projects</option>
+                    <option value="Pending">Pending</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                </div>
+
+              </div>
+
+              {/* FILTERED PROJECT RESULTS */}
+
+              {projects.length === 0 ? (
+
+                <p className="text-sm text-slate-500">
+                  No projects yet. Create your first project above.
+                </p>
+
+              ) : filteredProjects.length === 0 ? (
+
+                <div className="rounded-lg bg-slate-50 p-6 text-center">
+
+                  <p className="font-medium text-slate-700">
+                    No matching projects found.
+                  </p>
+
+                  <p className="mt-1 text-sm text-slate-500">
+                    Try another search term or change the status filter.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchTerm("");
+                      setStatusFilter("All");
+                    }}
+                    className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                  >
+                    Clear Search and Filter
+                  </button>
+
+                </div>
+
+              ) : (
+
+                <>
+                  <p className="mb-4 text-sm text-slate-500">
+                    Showing {filteredProjects.length} of {totalProjects} projects
+                  </p>
+
+                  <div className="grid gap-5 md:grid-cols-2">
+
+                    {filteredProjects.map((project) => (
+
+                      <ProjectCard
+                        key={project.id}
+                        project={project}
+                        onCompleteTask={completeTask}
+                        onAddTask={addTask}
+                        onToggleTask={toggleTask}
+                        onEditTask={editTask}
+                        onDeleteTask={deleteTask}
+                        onEditProject={editProject}
+                        onDeleteProject={deleteProject}
+                      />
+
+                    ))}
+
+                  </div>
+                </>
+
+              )}
+
+            </section>
+
+          </>
+
+        )}
+
+      </div>
+
+    </main>
+  );
+}
