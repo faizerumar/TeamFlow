@@ -8,11 +8,13 @@ import { useEffect, useState } from "react";
 // ==========================================
 
 type TaskPriority = "Low" | "Medium" | "High";
+type TaskStatus = "To Do" | "In Progress" | "Done";
 
 type Task = {
   id: number;
   title: string;
   completed: boolean;
+  status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;
 };
@@ -34,7 +36,7 @@ type ProjectCardProps = {
     priority: TaskPriority,
     dueDate: string
   ) => void;
-  onToggleTask: (projectId: number, taskId: number) => void;
+  onChangeTaskStatus: (projectId: number, taskId: number, status: TaskStatus) => void;
   onEditTask: (
     projectId: number,
     taskId: number,
@@ -59,6 +61,7 @@ const initialProjects: Project[] = [
       id: index + 1,
       title: `Task ${index + 1}`,
       completed: index < 12,
+      status: index < 12 ? "Done" : "To Do",
       priority: "Medium",
       dueDate: "",
     })),
@@ -70,6 +73,7 @@ const initialProjects: Project[] = [
       id: index + 1,
       title: `Task ${index + 1}`,
       completed: true,
+      status: "Done",
       priority: "Medium",
       dueDate: "",
     })),
@@ -81,6 +85,7 @@ const initialProjects: Project[] = [
       id: index + 1,
       title: `Task ${index + 1}`,
       completed: false,
+      status: "To Do",
       priority: "Medium",
       dueDate: "",
     })),
@@ -131,7 +136,13 @@ function migrateProjects(value: unknown): Project[] | null {
         validTasks.push({
           id: task.id,
           title: task.title,
-          completed: task.completed,
+          completed: task.status === "To Do" || task.status === "In Progress" || task.status === "Done"
+            ? task.status === "Done"
+            : task.completed,
+          status:
+            task.status === "To Do" || task.status === "In Progress" || task.status === "Done"
+              ? task.status
+              : task.completed ? "Done" : "To Do",
           priority:
             task.priority === "Low" ||
             task.priority === "Medium" ||
@@ -176,6 +187,7 @@ function migrateProjects(value: unknown): Project[] | null {
         id: index + 1,
         title: `Task ${index + 1}`,
         completed: index < completedTasks,
+        status: index < completedTasks ? "Done" : "To Do",
         priority: "Medium",
         dueDate: "",
       })),
@@ -257,6 +269,12 @@ function getPriorityClasses(priority: TaskPriority): string {
   return "bg-amber-100 text-amber-700";
 }
 
+function getTaskStatusClasses(status: TaskStatus): string {
+  if (status === "Done") return "bg-green-100 text-green-700";
+  if (status === "In Progress") return "bg-blue-100 text-blue-700";
+  return "bg-slate-200 text-slate-700";
+}
+
 // ==========================================
 // 6. PROJECT STATUS HELPER
 // ==========================================
@@ -265,7 +283,7 @@ function getProjectStatus(project: Project): ProjectStatus {
   const totalTasks = project.tasks.length;
 
   const completedTasks = project.tasks.filter(
-    (task) => task.completed
+    (task) => task.status === "Done"
   ).length;
 
   if (totalTasks > 0 && completedTasks === totalTasks) {
@@ -287,7 +305,7 @@ function ProjectCard({
   project,
   onCompleteTask,
   onAddTask,
-  onToggleTask,
+  onChangeTaskStatus,
   onEditTask,
   onDeleteTask,
   onEditProject,
@@ -314,7 +332,7 @@ function ProjectCard({
   const totalTasks = project.tasks.length;
 
   const completedTasks = project.tasks.filter(
-    (task) => task.completed
+    (task) => task.status === "Done"
   ).length;
 
   const progress =
@@ -652,24 +670,25 @@ function ProjectCard({
 
                 <div className="flex items-center gap-2">
 
-                  <input
-                    type="checkbox"
-                    checked={task.completed}
-                    onChange={() =>
-                      onToggleTask(project.id, task.id)
-                    }
-                    aria-label={`Mark ${task.title} as ${task.completed ? "incomplete" : "complete"}`}
-                    className="h-4 w-4 cursor-pointer accent-blue-600"
-                  />
-
-                  <span
-                    className={`min-w-0 flex-1 break-words text-sm ${
-                      task.completed
-                        ? "text-slate-400 line-through"
-                        : "text-slate-700"
-                    }`}
-                  >
+                  <span className="min-w-0 flex-1 break-words text-sm text-slate-700">
                     {task.title}
+                  </span>
+
+                  <select
+                    value={task.status}
+                    onChange={(event) =>
+                      onChangeTaskStatus(project.id, task.id, event.target.value as TaskStatus)
+                    }
+                    aria-label={`Change status for ${task.title}`}
+                    className="max-w-32 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-blue-500"
+                  >
+                    <option value="To Do">To Do</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Done">Done</option>
+                  </select>
+
+                  <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${getTaskStatusClasses(task.status)}`}>
+                    {task.status}
                   </span>
 
                   <span
@@ -886,7 +905,7 @@ export default function LessonTwoPage() {
   const completedTasks = projects.reduce(
     (total, project) =>
       total +
-      project.tasks.filter((task) => task.completed).length,
+      project.tasks.filter((task) => task.status === "Done").length,
     0
   );
 
@@ -931,6 +950,7 @@ export default function LessonTwoPage() {
         id: index + 1,
         title: `Task ${index + 1}`,
         completed: false,
+        status: "To Do",
         priority: "Medium",
         dueDate: "",
       })),
@@ -1001,6 +1021,7 @@ export default function LessonTwoPage() {
               id: nextId,
               title,
               completed: false,
+              status: "To Do",
               priority,
               dueDate,
             },
@@ -1011,10 +1032,14 @@ export default function LessonTwoPage() {
   }
 
   // ========================================
-  // 17. COMPLETE OR REOPEN TASK
+  // 17. CHANGE TASK STATUS
   // ========================================
 
-  function toggleTask(projectId: number, taskId: number) {
+  function changeTaskStatus(
+    projectId: number,
+    taskId: number,
+    status: TaskStatus
+  ) {
     setProjects((currentProjects) =>
       currentProjects.map((project) =>
         project.id === projectId
@@ -1022,7 +1047,7 @@ export default function LessonTwoPage() {
               ...project,
               tasks: project.tasks.map((task) =>
                 task.id === taskId
-                  ? { ...task, completed: !task.completed }
+                  ? { ...task, status, completed: status === "Done" }
                   : task
               ),
             }
@@ -1089,7 +1114,7 @@ export default function LessonTwoPage() {
         }
 
         const nextTask = project.tasks.find(
-          (task) => !task.completed
+          (task) => task.status !== "Done"
         );
 
         if (!nextTask) return project;
@@ -1098,7 +1123,7 @@ export default function LessonTwoPage() {
           ...project,
           tasks: project.tasks.map((task) =>
             task.id === nextTask.id
-              ? { ...task, completed: true }
+              ? { ...task, completed: true, status: "Done" }
               : task
           ),
         };
@@ -1135,7 +1160,7 @@ export default function LessonTwoPage() {
 
             {/* DASHBOARD STATISTICS */}
 
-            <div className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+            <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
 
               <div className="rounded-xl bg-white p-6 shadow-sm">
                 <p className="text-sm text-slate-500">
@@ -1164,6 +1189,20 @@ export default function LessonTwoPage() {
 
                 <h2 className="mt-2 text-3xl font-bold">
                   {completedTasks}
+                </h2>
+              </div>
+
+              <div className="rounded-xl bg-white p-6 shadow-sm">
+                <p className="text-sm text-slate-500">In Progress</p>
+                <h2 className="mt-2 text-3xl font-bold">
+                  {projects.reduce((total, project) => total + project.tasks.filter((task) => task.status === "In Progress").length, 0)}
+                </h2>
+              </div>
+
+              <div className="rounded-xl bg-white p-6 shadow-sm">
+                <p className="text-sm text-slate-500">To Do</p>
+                <h2 className="mt-2 text-3xl font-bold">
+                  {projects.reduce((total, project) => total + project.tasks.filter((task) => task.status === "To Do").length, 0)}
                 </h2>
               </div>
 
@@ -1325,7 +1364,7 @@ export default function LessonTwoPage() {
                         project={project}
                         onCompleteTask={completeTask}
                         onAddTask={addTask}
-                        onToggleTask={toggleTask}
+                        onChangeTaskStatus={changeTaskStatus}
                         onEditTask={editTask}
                         onDeleteTask={deleteTask}
                         onEditProject={editProject}
