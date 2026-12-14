@@ -463,7 +463,7 @@ function ProjectCard({
   }
 
   return (
-    <div className="rounded-xl border border-slate-100 p-5">
+    <div className="min-w-0 rounded-xl border border-slate-100 p-3 sm:p-5">
 
       {/* PROJECT HEADER */}
 
@@ -530,7 +530,7 @@ function ProjectCard({
 
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-1 sm:gap-2">
 
           <span className="font-bold text-blue-600">
             {progress}%
@@ -545,7 +545,7 @@ function ProjectCard({
                   setIsEditingProject(true);
                   setProjectError("");
                 }}
-                className="rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
+                className="min-h-8 rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
               >
                 Edit
               </button>
@@ -553,7 +553,7 @@ function ProjectCard({
               <button
                 type="button"
                 onClick={handleDeleteProject}
-                className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
+                className="min-h-8 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
               >
                 Delete
               </button>
@@ -633,7 +633,7 @@ function ProjectCard({
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
 
           {getVisibleTasks(project.tasks, taskPriorityFilter, taskSortOrder).length === 0 && (
             <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
@@ -730,9 +730,9 @@ function ProjectCard({
 
               ) : (
 
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
 
-                  <span className="min-w-0 flex-1 break-words text-sm text-slate-700">
+                  <span className="w-full min-w-0 break-words text-sm text-slate-700 sm:w-auto sm:flex-1">
                     {task.title}
                   </span>
 
@@ -742,7 +742,7 @@ function ProjectCard({
                       onChangeTaskStatus(project.id, task.id, event.target.value as TaskStatus)
                     }
                     aria-label={`Change status for ${task.title}`}
-                    className="max-w-32 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-blue-500"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs outline-none focus:border-blue-500 sm:w-auto sm:max-w-32 sm:py-1.5"
                   >
                     <option value="To Do">To Do</option>
                     <option value="In Progress">In Progress</option>
@@ -770,7 +770,7 @@ function ProjectCard({
                     }}
                     aria-label={`Edit ${task.title}`}
                     title="Edit task"
-                    className="rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
+                    className="min-h-8 rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
                   >
                     Edit
                   </button>
@@ -788,7 +788,7 @@ function ProjectCard({
                     }}
                     aria-label={`Delete ${task.title}`}
                     title="Delete task"
-                    className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
+                    className="min-h-8 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
                   >
                     Delete
                   </button>
@@ -850,7 +850,7 @@ function ProjectCard({
               setNewTaskPriority(event.target.value as TaskPriority)
             }
             aria-label="New task priority"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+            className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
           >
             <option value="Low">Low priority</option>
             <option value="Medium">Medium priority</option>
@@ -862,12 +862,12 @@ function ProjectCard({
             value={newTaskDueDate}
             onChange={(event) => setNewTaskDueDate(event.target.value)}
             aria-label="New task due date"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+            className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
 
           <button
             type="submit"
-            className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 sm:col-span-2"
+            className="min-h-10 w-full rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 sm:col-span-2"
           >
             + Add Task
           </button>
@@ -882,7 +882,7 @@ function ProjectCard({
         type="button"
         onClick={() => onCompleteTask(project.id)}
         disabled={completedTasks >= totalTasks}
-        className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+        className="mt-4 min-h-10 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto"
       >
         Complete One Task
       </button>
@@ -1211,15 +1211,15 @@ export default function LessonTwoPage() {
   // ========================================
 
   return (
-    <main className="min-h-screen bg-slate-100 p-6 md:p-8">
+    <main className="min-h-screen overflow-x-hidden bg-slate-100 px-3 py-5 sm:px-5 sm:py-6 lg:px-8 lg:py-8">
 
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto w-full max-w-7xl">
 
-        <h1 className="text-3xl font-bold text-slate-900">
+        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl lg:text-4xl">
           TeamFlow Dashboard
         </h1>
 
-        <p className="mb-8 mt-2 text-slate-500">
+        <p className="mb-6 mt-2 text-sm text-slate-500 sm:mb-8 sm:text-base">
           Manage your projects and monitor your team's progress.
         </p>
 
@@ -1227,7 +1227,7 @@ export default function LessonTwoPage() {
           <div
             role="status"
             aria-live="polite"
-            className="mb-6 flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+            className="mb-6 flex flex-col items-start justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800 sm:flex-row sm:items-center sm:gap-3 sm:px-4"
           >
             <span>{notification}</span>
             <button
@@ -1253,48 +1253,48 @@ export default function LessonTwoPage() {
 
             {/* DASHBOARD STATISTICS */}
 
-            <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="mb-6 grid grid-cols-2 gap-3 sm:mb-8 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
 
-              <div className="rounded-xl bg-white p-6 shadow-sm">
+              <div className="min-w-0 rounded-xl bg-white p-4 shadow-sm sm:p-5 lg:p-6">
                 <p className="text-sm text-slate-500">
                   Total Projects
                 </p>
 
-                <h2 className="mt-2 text-3xl font-bold">
+                <h2 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
                   {totalProjects}
                 </h2>
               </div>
 
-              <div className="rounded-xl bg-white p-6 shadow-sm">
+              <div className="min-w-0 rounded-xl bg-white p-4 shadow-sm sm:p-5 lg:p-6">
                 <p className="text-sm text-slate-500">
                   Total Tasks
                 </p>
 
-                <h2 className="mt-2 text-3xl font-bold">
+                <h2 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
                   {totalTasks}
                 </h2>
               </div>
 
-              <div className="rounded-xl bg-white p-6 shadow-sm">
+              <div className="min-w-0 rounded-xl bg-white p-4 shadow-sm sm:p-5 lg:p-6">
                 <p className="text-sm text-slate-500">
                   Completed Tasks
                 </p>
 
-                <h2 className="mt-2 text-3xl font-bold">
+                <h2 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
                   {completedTasks}
                 </h2>
               </div>
 
-              <div className="rounded-xl bg-white p-6 shadow-sm">
+              <div className="min-w-0 rounded-xl bg-white p-4 shadow-sm sm:p-5 lg:p-6">
                 <p className="text-sm text-slate-500">In Progress</p>
-                <h2 className="mt-2 text-3xl font-bold">
+                <h2 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
                   {projects.reduce((total, project) => total + project.tasks.filter((task) => task.status === "In Progress").length, 0)}
                 </h2>
               </div>
 
-              <div className="rounded-xl bg-white p-6 shadow-sm">
+              <div className="min-w-0 rounded-xl bg-white p-4 shadow-sm sm:p-5 lg:p-6">
                 <p className="text-sm text-slate-500">To Do</p>
-                <h2 className="mt-2 text-3xl font-bold">
+                <h2 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
                   {projects.reduce((total, project) => total + project.tasks.filter((task) => task.status === "To Do").length, 0)}
                 </h2>
               </div>
@@ -1303,7 +1303,7 @@ export default function LessonTwoPage() {
 
             {/* CREATE NEW PROJECT */}
 
-            <section className="mb-8 rounded-xl bg-white p-6 shadow-sm">
+            <section className="mb-6 rounded-xl bg-white p-4 shadow-sm sm:mb-8 sm:p-6">
 
               <h2 className="mb-4 text-xl font-bold">
                 Create New Project
@@ -1332,7 +1332,7 @@ export default function LessonTwoPage() {
 
                 <button
                   type="submit"
-                  className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
+                  className="min-h-11 w-full rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 sm:w-auto"
                 >
                   + Add Project
                 </button>
@@ -1353,7 +1353,7 @@ export default function LessonTwoPage() {
 
             {/* PROJECT LIST */}
 
-            <section className="rounded-xl bg-white p-6 shadow-sm">
+            <section className="rounded-xl bg-white p-4 shadow-sm sm:p-6">
 
               <h2 className="mb-5 text-xl font-bold">
                 My Projects
@@ -1448,7 +1448,7 @@ export default function LessonTwoPage() {
                     Showing {filteredProjects.length} of {totalProjects} projects
                   </p>
 
-                  <div className="grid gap-5 md:grid-cols-2">
+                  <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2 sm:gap-5">
 
                     {filteredProjects.map((project) => (
 
