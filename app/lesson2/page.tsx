@@ -275,6 +275,46 @@ function getTaskStatusClasses(status: TaskStatus): string {
   return "bg-slate-200 text-slate-700";
 }
 
+// Return a new sorted array so the original project task order is never mutated.
+function getVisibleTasks(
+  tasks: Task[],
+  priorityFilter: "All" | TaskPriority,
+  sortOrder: "Default" | "Priority" | "DueDate" | "Status"
+): Task[] {
+  const priorityRank: Record<TaskPriority, number> = {
+    High: 1,
+    Medium: 2,
+    Low: 3,
+  };
+
+  const statusRank: Record<TaskStatus, number> = {
+    "To Do": 1,
+    "In Progress": 2,
+    Done: 3,
+  };
+
+  const visibleTasks = tasks.filter(
+    (task) => priorityFilter === "All" || task.priority === priorityFilter
+  );
+
+  if (sortOrder === "Default") return visibleTasks;
+
+  return [...visibleTasks].sort((a, b) => {
+    if (sortOrder === "Priority") {
+      return priorityRank[a.priority] - priorityRank[b.priority];
+    }
+
+    if (sortOrder === "DueDate") {
+      if (!a.dueDate && !b.dueDate) return 0;
+      if (!a.dueDate) return 1;
+      if (!b.dueDate) return -1;
+      return a.dueDate.localeCompare(b.dueDate);
+    }
+
+    return statusRank[a.status] - statusRank[b.status];
+  });
+}
+
 // ==========================================
 // 6. PROJECT STATUS HELPER
 // ==========================================
@@ -317,6 +357,9 @@ function ProjectCard({
   const [newTaskDueDate, setNewTaskDueDate] = useState("");
   const [taskPriorityFilter, setTaskPriorityFilter] =
     useState<"All" | TaskPriority>("All");
+  const [taskSortOrder, setTaskSortOrder] = useState<
+    "Default" | "Priority" | "DueDate" | "Status"
+  >("Default");
   const [taskError, setTaskError] = useState("");
 
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
@@ -542,44 +585,63 @@ function ProjectCard({
           Project Tasks
         </h4>
 
-        <div className="mb-3">
-          <label
-            htmlFor={`priority-filter-${project.id}`}
-            className="mb-1 block text-xs font-medium text-slate-600"
-          >
-            Filter tasks by priority
-          </label>
-          <select
-            id={`priority-filter-${project.id}`}
-            value={taskPriorityFilter}
-            onChange={(event) =>
-              setTaskPriorityFilter(event.target.value as "All" | TaskPriority)
-            }
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
-          >
-            <option value="All">All priorities</option>
-            <option value="High">High priority</option>
-            <option value="Medium">Medium priority</option>
-            <option value="Low">Low priority</option>
-          </select>
+        <div className="mb-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor={`priority-filter-${project.id}`}
+              className="mb-1 block text-xs font-medium text-slate-600"
+            >
+              Filter tasks by priority
+            </label>
+            <select
+              id={`priority-filter-${project.id}`}
+              value={taskPriorityFilter}
+              onChange={(event) =>
+                setTaskPriorityFilter(event.target.value as "All" | TaskPriority)
+              }
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+            >
+              <option value="All">All priorities</option>
+              <option value="High">High priority</option>
+              <option value="Medium">Medium priority</option>
+              <option value="Low">Low priority</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor={`task-sort-${project.id}`}
+              className="mb-1 block text-xs font-medium text-slate-600"
+            >
+              Sort tasks by
+            </label>
+            <select
+              id={`task-sort-${project.id}`}
+              value={taskSortOrder}
+              onChange={(event) =>
+                setTaskSortOrder(
+                  event.target.value as "Default" | "Priority" | "DueDate" | "Status"
+                )
+              }
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+            >
+              <option value="Default">Default order</option>
+              <option value="Priority">Priority: High to Low</option>
+              <option value="DueDate">Due date: Earliest first</option>
+              <option value="Status">Status: To Do first</option>
+            </select>
+          </div>
         </div>
 
         <div className="space-y-2">
 
-          {project.tasks.filter((task) =>
-            taskPriorityFilter === "All" ||
-            task.priority === taskPriorityFilter
-          ).length === 0 && (
+          {getVisibleTasks(project.tasks, taskPriorityFilter, taskSortOrder).length === 0 && (
             <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
               No tasks match this priority filter.
             </p>
           )}
 
-          {project.tasks
-            .filter((task) =>
-              taskPriorityFilter === "All" ||
-              task.priority === taskPriorityFilter
-            )
+          {getVisibleTasks(project.tasks, taskPriorityFilter, taskSortOrder)
             .map((task) => (
 
             <div
