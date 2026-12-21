@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { signOut } from "next-auth/react";
 
 // ==========================================
 // 1. TYPESCRIPT DATA STRUCTURES
@@ -1217,13 +1218,27 @@ export default function LessonTwoPage() {
 
       <div className="mx-auto w-full max-w-6xl min-w-0">
 
-        <h1 className="text-3xl font-bold text-slate-900">
-          TeamFlow Dashboard
-        </h1>
+       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
-        <p className="mb-8 mt-2 text-slate-500">
-          Manage your projects and monitor your team's progress.
-        </p>
+  <div>
+    <h1 className="text-3xl font-bold text-slate-900">
+      TeamFlow Dashboard
+    </h1>
+
+    <p className="mt-2 text-slate-500">
+      Manage your projects and monitor your team's progress.
+    </p>
+  </div>
+
+  <button
+    type="button"
+    onClick={() => signOut({ redirectTo: "/login" })}
+    className="rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700"
+  >
+    Logout
+  </button>
+
+</div>
 
         {!isLoaded ? (
 
