@@ -1,8 +1,8 @@
 
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 
-// Convert database task values into the values used by our frontend.
 function formatProject(project: {
   id: number;
   name: string;
@@ -40,10 +40,47 @@ function formatProject(project: {
   };
 }
 
-// GET: Retrieve all projects and their tasks.
+async function getUserWorkspace(userId: number) {
+  return prisma.workspaceMember.findFirst({
+    where: { userId },
+    select: { workspaceId: true },
+  });
+}
+
+// GET: Retrieve projects belonging to the logged-in user's workspace.
 export async function GET() {
   try {
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    const userId = Number(session.user.id);
+
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      );
+    }
+
+    const membership = await getUserWorkspace(userId);
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      );
+    }
+
     const projects = await prisma.project.findMany({
+      where: {
+        workspaceId: membership.workspaceId,
+      },
       orderBy: [{ position: "asc" }, { id: "asc" }],
       include: {
         tasks: {
@@ -66,6 +103,33 @@ export async function GET() {
 // POST: Create a project with five starter tasks.
 export async function POST(request: Request) {
   try {
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    const userId = Number(session.user.id);
+
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      );
+    }
+
+    const membership = await getUserWorkspace(userId);
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      );
+    }
+
     const body: unknown = await request.json();
 
     if (
@@ -91,6 +155,9 @@ export async function POST(request: Request) {
     }
 
     const highestPosition = await prisma.project.aggregate({
+      where: {
+        workspaceId: membership.workspaceId,
+      },
       _max: {
         position: true,
       },
@@ -99,6 +166,7 @@ export async function POST(request: Request) {
     const project = await prisma.project.create({
       data: {
         name,
+        workspaceId: membership.workspaceId,
         position: (highestPosition._max.position ?? -1) + 1,
         tasks: {
           create: Array.from({ length: 5 }, (_, index) => ({

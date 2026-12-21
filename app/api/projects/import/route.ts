@@ -1,5 +1,6 @@
 
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 
 type ImportTask = {
@@ -111,6 +112,36 @@ function validateProjects(value: unknown): ImportProject[] | null {
 
 export async function POST(request: Request) {
   try {
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    const userId = Number(session.user.id);
+
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      );
+    }
+
+    const membership = await prisma.workspaceMember.findFirst({
+      where: { userId },
+      select: { workspaceId: true },
+    });
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      );
+    }
+
     const body: unknown = await request.json();
 
     if (
@@ -152,6 +183,9 @@ export async function POST(request: Request) {
       });
 
       const highestPosition = await tx.project.aggregate({
+        where: {
+          workspaceId: membership.workspaceId,
+        },
         _max: { position: true },
       });
 
@@ -159,7 +193,9 @@ export async function POST(request: Request) {
         await tx.project.create({
           data: {
             name: project.name,
-            position: (highestPosition._max.position ?? -1) + 1 + projectIndex,
+            workspaceId: membership.workspaceId,
+            position:
+              (highestPosition._max.position ?? -1) + 1 + projectIndex,
             tasks: {
               create: project.tasks.map((task, taskIndex) => ({
                 title: task.title,
