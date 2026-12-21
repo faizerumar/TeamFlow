@@ -26,6 +26,7 @@ type Project = {
 };
 
 type ProjectStatus = "Pending" | "In Progress" | "Completed";
+type TaskSortOption = "Default" | "Priority" | "Due Date" | "Status";
 
 type ProjectCardProps = {
   project: Project;
@@ -236,6 +237,35 @@ function validateTaskTitle(title: string): string | null {
 }
 
 // ==========================================
+// 5A. API HELPERS
+// ==========================================
+
+async function apiRequest(
+  url: string,
+  options: RequestInit = {}
+): Promise<unknown> {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+
+  const data: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      isRecord(data) && typeof data.error === "string"
+        ? data.error
+        : `Request failed (${response.status}).`;
+
+    throw new Error(message);
+  }
+
+  return data;
+}
+
+// ==========================================
 // 5A. TASK DATE AND PRIORITY HELPERS
 // ==========================================
 
@@ -273,46 +303,6 @@ function getTaskStatusClasses(status: TaskStatus): string {
   if (status === "Done") return "bg-green-100 text-green-700";
   if (status === "In Progress") return "bg-blue-100 text-blue-700";
   return "bg-slate-200 text-slate-700";
-}
-
-// Return a new sorted array so the original project task order is never mutated.
-function getVisibleTasks(
-  tasks: Task[],
-  priorityFilter: "All" | TaskPriority,
-  sortOrder: "Default" | "Priority" | "DueDate" | "Status"
-): Task[] {
-  const priorityRank: Record<TaskPriority, number> = {
-    High: 1,
-    Medium: 2,
-    Low: 3,
-  };
-
-  const statusRank: Record<TaskStatus, number> = {
-    "To Do": 1,
-    "In Progress": 2,
-    Done: 3,
-  };
-
-  const visibleTasks = tasks.filter(
-    (task) => priorityFilter === "All" || task.priority === priorityFilter
-  );
-
-  if (sortOrder === "Default") return visibleTasks;
-
-  return [...visibleTasks].sort((a, b) => {
-    if (sortOrder === "Priority") {
-      return priorityRank[a.priority] - priorityRank[b.priority];
-    }
-
-    if (sortOrder === "DueDate") {
-      if (!a.dueDate && !b.dueDate) return 0;
-      if (!a.dueDate) return 1;
-      if (!b.dueDate) return -1;
-      return a.dueDate.localeCompare(b.dueDate);
-    }
-
-    return statusRank[a.status] - statusRank[b.status];
-  });
 }
 
 // ==========================================
@@ -357,9 +347,7 @@ function ProjectCard({
   const [newTaskDueDate, setNewTaskDueDate] = useState("");
   const [taskPriorityFilter, setTaskPriorityFilter] =
     useState<"All" | TaskPriority>("All");
-  const [taskSortOrder, setTaskSortOrder] = useState<
-    "Default" | "Priority" | "DueDate" | "Status"
-  >("Default");
+  const [taskSort, setTaskSort] = useState<TaskSortOption>("Default");
   const [taskError, setTaskError] = useState("");
 
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
@@ -453,8 +441,13 @@ function ProjectCard({
   }
 
   function handleDeleteProject() {
+    if (project.tasks.length > 0) {
+      window.alert("Delete all tasks in this project before deleting the project.");
+      return;
+    }
+
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${project.name}" and all its tasks? This action cannot be undone.`
+      `Are you sure you want to delete the empty project "${project.name}"? This action cannot be undone.`
     );
 
     if (confirmed) {
@@ -545,7 +538,7 @@ function ProjectCard({
                   setIsEditingProject(true);
                   setProjectError("");
                 }}
-                className="min-h-8 rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
+                className="rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
               >
                 Edit
               </button>
@@ -553,7 +546,9 @@ function ProjectCard({
               <button
                 type="button"
                 onClick={handleDeleteProject}
-                className="min-h-8 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
+                disabled={project.tasks.length > 0}
+                title={project.tasks.length > 0 ? "Delete all tasks before deleting this project" : "Delete project"}
+                className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
               >
                 Delete
               </button>
@@ -585,7 +580,7 @@ function ProjectCard({
           Project Tasks
         </h4>
 
-        <div className="mb-3 grid gap-3 sm:grid-cols-2">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label
               htmlFor={`priority-filter-${project.id}`}
@@ -607,42 +602,56 @@ function ProjectCard({
               <option value="Low">Low priority</option>
             </select>
           </div>
-
           <div>
             <label
               htmlFor={`task-sort-${project.id}`}
               className="mb-1 block text-xs font-medium text-slate-600"
             >
-              Sort tasks by
+              Sort tasks
             </label>
             <select
               id={`task-sort-${project.id}`}
-              value={taskSortOrder}
-              onChange={(event) =>
-                setTaskSortOrder(
-                  event.target.value as "Default" | "Priority" | "DueDate" | "Status"
-                )
-              }
+              value={taskSort}
+              onChange={(event) => setTaskSort(event.target.value as TaskSortOption)}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
             >
               <option value="Default">Default order</option>
-              <option value="Priority">Priority: High to Low</option>
-              <option value="DueDate">Due date: Earliest first</option>
-              <option value="Status">Status: To Do first</option>
+              <option value="Priority">Priority</option>
+              <option value="Due Date">Due date</option>
+              <option value="Status">Status</option>
             </select>
           </div>
         </div>
 
-        <div className="min-w-0 space-y-2">
+        {(() => {
+          const visibleTasks = project.tasks
+            .filter((task) => taskPriorityFilter === "All" || task.priority === taskPriorityFilter)
+            .slice();
 
-          {getVisibleTasks(project.tasks, taskPriorityFilter, taskSortOrder).length === 0 && (
+          if (taskSort === "Priority") {
+            const rank: Record<TaskPriority, number> = { High: 0, Medium: 1, Low: 2 };
+            visibleTasks.sort((a, b) => rank[a.priority] - rank[b.priority]);
+          } else if (taskSort === "Due Date") {
+            visibleTasks.sort((a, b) => {
+              if (!a.dueDate && !b.dueDate) return 0;
+              if (!a.dueDate) return 1;
+              if (!b.dueDate) return -1;
+              return a.dueDate.localeCompare(b.dueDate);
+            });
+          } else if (taskSort === "Status") {
+            const rank: Record<TaskStatus, number> = { "To Do": 0, "In Progress": 1, Done: 2 };
+            visibleTasks.sort((a, b) => rank[a.status] - rank[b.status]);
+          }
+
+          return (
+            <div className="space-y-2">
+              {visibleTasks.length === 0 && (
             <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
               No tasks match this priority filter.
             </p>
           )}
 
-          {getVisibleTasks(project.tasks, taskPriorityFilter, taskSortOrder)
-            .map((task) => (
+              {visibleTasks.map((task) => (
 
             <div
               key={task.id}
@@ -730,9 +739,9 @@ function ProjectCard({
 
               ) : (
 
-                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5">
+                <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
 
-                  <span className="w-full min-w-0 break-words text-sm text-slate-700 sm:w-auto sm:flex-1">
+                  <span className="min-w-0 flex-1 break-words text-sm text-slate-700">
                     {task.title}
                   </span>
 
@@ -742,7 +751,7 @@ function ProjectCard({
                       onChangeTaskStatus(project.id, task.id, event.target.value as TaskStatus)
                     }
                     aria-label={`Change status for ${task.title}`}
-                    className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs outline-none focus:border-blue-500 sm:w-auto sm:max-w-32 sm:py-1.5"
+                    className="max-w-32 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-blue-500"
                   >
                     <option value="To Do">To Do</option>
                     <option value="In Progress">In Progress</option>
@@ -770,7 +779,7 @@ function ProjectCard({
                     }}
                     aria-label={`Edit ${task.title}`}
                     title="Edit task"
-                    className="min-h-8 rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
+                    className="rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
                   >
                     Edit
                   </button>
@@ -788,7 +797,7 @@ function ProjectCard({
                     }}
                     aria-label={`Delete ${task.title}`}
                     title="Delete task"
-                    className="min-h-8 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
+                    className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
                   >
                     Delete
                   </button>
@@ -812,9 +821,10 @@ function ProjectCard({
 
             </div>
 
-          ))}
-
-        </div>
+              ))}
+            </div>
+          );
+        })()}
 
         {/* TASK ERROR */}
 
@@ -850,7 +860,7 @@ function ProjectCard({
               setNewTaskPriority(event.target.value as TaskPriority)
             }
             aria-label="New task priority"
-            className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
           >
             <option value="Low">Low priority</option>
             <option value="Medium">Medium priority</option>
@@ -862,12 +872,12 @@ function ProjectCard({
             value={newTaskDueDate}
             onChange={(event) => setNewTaskDueDate(event.target.value)}
             aria-label="New task due date"
-            className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
 
           <button
             type="submit"
-            className="min-h-10 w-full rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 sm:col-span-2"
+            className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 sm:col-span-2"
           >
             + Add Task
           </button>
@@ -882,7 +892,7 @@ function ProjectCard({
         type="button"
         onClick={() => onCompleteTask(project.id)}
         disabled={completedTasks >= totalTasks}
-        className="mt-4 min-h-10 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 sm:w-auto"
+        className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
       >
         Complete One Task
       </button>
@@ -907,54 +917,101 @@ export default function LessonTwoPage() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [notification, setNotification] = useState("");
 
-  function showNotification(message: string) {
-    setNotification(message);
-  }
+  useEffect(() => {
+    if (!notification) return;
+    const timer = window.setTimeout(() => setNotification(""), 3500);
+    return () => window.clearTimeout(timer);
+  }, [notification]);
 
   const [isLoaded, setIsLoaded] = useState(false);
+  const [apiError, setApiError] = useState("");
 
   // ========================================
-  // 9. LOAD PROJECTS
+  // 9. LOAD PROJECTS FROM POSTGRESQL
   // ========================================
+
+  async function loadProjectsFromApi() {
+    const data = await apiRequest("/api/projects", {
+      method: "GET",
+      cache: "no-store",
+    });
+
+    // GET /api/projects returns a direct array, not an object wrapper.
+    const migrated = migrateProjects(data);
+
+    if (migrated === null) {
+      throw new Error("The server returned project data in an unexpected format.");
+    }
+
+    setProjects(migrated);
+  }
 
   useEffect(() => {
-    try {
-      const savedProjects = localStorage.getItem(
-        "teamflow-projects"
-      );
+    let cancelled = false;
 
-      if (savedProjects !== null) {
-        const parsed: unknown = JSON.parse(savedProjects);
+    async function initializeDashboard() {
+      try {
+        const data = await apiRequest("/api/projects", {
+          method: "GET",
+          cache: "no-store",
+        });
 
-        const migrated = migrateProjects(parsed);
+        const migrated = migrateProjects(data);
 
-        if (migrated !== null) {
-          setProjects(migrated);
-        } else {
-          console.error("Invalid saved project data.");
+        if (migrated === null) {
+          throw new Error("The server returned project data in an unexpected format.");
         }
+
+        if (!cancelled) {
+          setProjects(migrated);
+          setApiError("");
+        }
+      } catch (requestError) {
+        console.error("Unable to load projects from the database:", requestError);
+
+        if (!cancelled) {
+          // Local storage is retained only as an emergency display fallback.
+          // PostgreSQL remains the source of truth when the API is available.
+          try {
+            const savedProjects = localStorage.getItem("teamflow-projects");
+            const migrated = savedProjects
+              ? migrateProjects(JSON.parse(savedProjects))
+              : null;
+
+            setProjects(migrated ?? []);
+          } catch {
+            setProjects([]);
+          }
+
+          setApiError(
+            requestError instanceof Error
+              ? `Database connection failed: ${requestError.message}. Showing the local backup, if available. Changes may not sync.`
+              : "Database connection failed. Showing the local backup, if available."
+          );
+        }
+      } finally {
+        if (!cancelled) setIsLoaded(true);
       }
-    } catch {
-      console.error("Unable to load saved projects.");
-    } finally {
-      setIsLoaded(true);
     }
+
+    initializeDashboard();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // ========================================
-  // 10. SAVE PROJECTS
+  // 10. SAVE A LOCAL BACKUP
   // ========================================
 
   useEffect(() => {
     if (!isLoaded) return;
 
     try {
-      localStorage.setItem(
-        "teamflow-projects",
-        JSON.stringify(projects)
-      );
-    } catch {
-      console.error("Unable to save projects.");
+      localStorage.setItem("teamflow-projects", JSON.stringify(projects));
+    } catch (storageError) {
+      console.error("Unable to save the local project backup:", storageError);
     }
   }, [projects, isLoaded]);
 
@@ -993,7 +1050,38 @@ export default function LessonTwoPage() {
   });
 
   // ========================================
-  // 13. ADD PROJECT
+  // 13. SHARED DATABASE MUTATION HANDLER
+  // ========================================
+
+  async function runDatabaseMutation(
+    url: string,
+    method: "POST" | "PATCH" | "DELETE",
+    successMessage: string,
+    body?: Record<string, unknown>
+  ) {
+    try {
+      setApiError("");
+
+      await apiRequest(url, {
+        method,
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+
+      // Reload the authoritative database state after every successful change.
+      await loadProjectsFromApi();
+      setNotification(successMessage);
+    } catch (requestError) {
+      console.error("Database operation failed:", requestError);
+      setApiError(
+        requestError instanceof Error
+          ? requestError.message
+          : "The database operation failed. Please try again."
+      );
+    }
+  }
+
+  // ========================================
+  // 14. ADD PROJECT
   // ========================================
 
   function addProject() {
@@ -1004,65 +1092,41 @@ export default function LessonTwoPage() {
       return;
     }
 
-    const newProjectId =
-      projects.reduce(
-        (maximum, project) => Math.max(maximum, project.id),
-        0
-      ) + 1;
-
-    const newProject: Project = {
-      id: newProjectId,
+    void runDatabaseMutation("/api/projects", "POST", "Project created successfully.", {
       name: projectName.trim(),
-      tasks: Array.from({ length: 5 }, (_, index) => ({
-        id: index + 1,
-        title: `Task ${index + 1}`,
-        completed: false,
-        status: "To Do",
-        priority: "Medium",
-        dueDate: "",
-      })),
-    };
-
-    setProjects((currentProjects) => [
-      ...currentProjects,
-      newProject,
-    ]);
+    });
 
     setProjectName("");
     setError("");
-    showNotification("Project created successfully.");
   }
 
   // ========================================
-  // 14. EDIT PROJECT NAME
+  // 15. EDIT PROJECT NAME
   // ========================================
 
   function editProject(projectId: number, name: string) {
-    setProjects((currentProjects) =>
-      currentProjects.map((project) =>
-        project.id === projectId
-          ? { ...project, name }
-          : project
-      )
-    );
-    showNotification("Project name updated.");
+    void runDatabaseMutation(`/api/projects/${projectId}`, "PATCH", "Project name updated successfully.", { name });
   }
 
   // ========================================
-  // 15. DELETE PROJECT
+  // 16. DELETE PROJECT (EMPTY PROJECTS ONLY)
   // ========================================
 
   function deleteProject(projectId: number) {
-    setProjects((currentProjects) =>
-      currentProjects.filter(
-        (project) => project.id !== projectId
-      )
-    );
-    showNotification("Project deleted.");
+    const project = projects.find((item) => item.id === projectId);
+
+    if (!project) return;
+
+    if (project.tasks.length > 0) {
+      setApiError("Delete all tasks before deleting this project.");
+      return;
+    }
+
+    void runDatabaseMutation(`/api/projects/${projectId}`, "DELETE", "Project deleted successfully.");
   }
 
   // ========================================
-  // 16. ADD INDIVIDUAL TASK
+  // 17. ADD INDIVIDUAL TASK
   // ========================================
 
   function addTask(
@@ -1071,39 +1135,15 @@ export default function LessonTwoPage() {
     priority: TaskPriority,
     dueDate: string
   ) {
-    setProjects((currentProjects) =>
-      currentProjects.map((project) => {
-        if (project.id !== projectId) {
-          return project;
-        }
-
-        const nextId =
-          project.tasks.reduce(
-            (maximum, task) => Math.max(maximum, task.id),
-            0
-          ) + 1;
-
-        return {
-          ...project,
-          tasks: [
-            ...project.tasks,
-            {
-              id: nextId,
-              title,
-              completed: false,
-              status: "To Do",
-              priority,
-              dueDate,
-            },
-          ],
-        };
-      })
-    );
-    showNotification("Task added successfully.");
+    void runDatabaseMutation(`/api/projects/${projectId}/tasks`, "POST", "Task added successfully.", {
+      title,
+      priority,
+      dueDate: dueDate || null,
+    });
   }
 
   // ========================================
-  // 17. CHANGE TASK STATUS
+  // 18. CHANGE TASK STATUS
   // ========================================
 
   function changeTaskStatus(
@@ -1111,25 +1151,16 @@ export default function LessonTwoPage() {
     taskId: number,
     status: TaskStatus
   ) {
-    setProjects((currentProjects) =>
-      currentProjects.map((project) =>
-        project.id === projectId
-          ? {
-              ...project,
-              tasks: project.tasks.map((task) =>
-                task.id === taskId
-                  ? { ...task, status, completed: status === "Done" }
-                  : task
-              ),
-            }
-          : project
-      )
+    void runDatabaseMutation(
+      `/api/projects/${projectId}/tasks/${taskId}`,
+      "PATCH",
+      `Task status changed to ${status}.`,
+      { status }
     );
-    showNotification(`Task status changed to ${status}.`);
   }
 
   // ========================================
-  // 18. EDIT INDIVIDUAL TASK
+  // 19. EDIT INDIVIDUAL TASK
   // ========================================
 
   function editTask(
@@ -1139,71 +1170,42 @@ export default function LessonTwoPage() {
     priority: TaskPriority,
     dueDate: string
   ) {
-    setProjects((currentProjects) =>
-      currentProjects.map((project) =>
-        project.id === projectId
-          ? {
-              ...project,
-              tasks: project.tasks.map((task) =>
-                task.id === taskId
-                  ? { ...task, title, priority, dueDate }
-                  : task
-              ),
-            }
-          : project
-      )
+    void runDatabaseMutation(
+      `/api/projects/${projectId}/tasks/${taskId}`,
+      "PATCH",
+      "Task updated successfully.",
+      { title, priority, dueDate: dueDate || null }
     );
-    showNotification("Task updated successfully.");
   }
 
   // ========================================
-  // 19. DELETE INDIVIDUAL TASK
+  // 20. DELETE INDIVIDUAL TASK
   // ========================================
 
   function deleteTask(projectId: number, taskId: number) {
-    setProjects((currentProjects) =>
-      currentProjects.map((project) =>
-        project.id === projectId
-          ? {
-              ...project,
-              tasks: project.tasks.filter(
-                (task) => task.id !== taskId
-              ),
-            }
-          : project
-      )
+    void runDatabaseMutation(
+      `/api/projects/${projectId}/tasks/${taskId}`,
+      "DELETE",
+      "Task deleted successfully."
     );
-    showNotification("Task deleted.");
   }
 
   // ========================================
-  // 20. COMPLETE ONE TASK
+  // 21. COMPLETE ONE TASK
   // ========================================
 
   function completeTask(projectId: number) {
-    setProjects((currentProjects) =>
-      currentProjects.map((project) => {
-        if (project.id !== projectId) {
-          return project;
-        }
+    const project = projects.find((item) => item.id === projectId);
+    const nextTask = project?.tasks.find((task) => task.status !== "Done");
 
-        const nextTask = project.tasks.find(
-          (task) => task.status !== "Done"
-        );
+    if (!nextTask) return;
 
-        if (!nextTask) return project;
-
-        return {
-          ...project,
-          tasks: project.tasks.map((task) =>
-            task.id === nextTask.id
-              ? { ...task, completed: true, status: "Done" }
-              : task
-          ),
-        };
-      })
+    void runDatabaseMutation(
+      `/api/projects/${projectId}/tasks/${nextTask.id}`,
+      "PATCH",
+      "Task marked as done.",
+      { status: "Done" }
     );
-    showNotification("Next task marked as done.");
   }
 
   // ========================================
@@ -1211,35 +1213,17 @@ export default function LessonTwoPage() {
   // ========================================
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-slate-100 px-3 py-5 sm:px-5 sm:py-6 lg:px-8 lg:py-8">
+    <main className="min-h-screen overflow-x-hidden bg-slate-100 p-3 sm:p-6 md:p-8">
 
-      <div className="mx-auto w-full max-w-7xl">
+      <div className="mx-auto w-full max-w-6xl min-w-0">
 
-        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl lg:text-4xl">
+        <h1 className="text-3xl font-bold text-slate-900">
           TeamFlow Dashboard
         </h1>
 
-        <p className="mb-6 mt-2 text-sm text-slate-500 sm:mb-8 sm:text-base">
+        <p className="mb-8 mt-2 text-slate-500">
           Manage your projects and monitor your team's progress.
         </p>
-
-        {notification && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mb-6 flex flex-col items-start justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800 sm:flex-row sm:items-center sm:gap-3 sm:px-4"
-          >
-            <span>{notification}</span>
-            <button
-              type="button"
-              onClick={() => setNotification("")}
-              aria-label="Dismiss notification"
-              className="rounded-md px-2 py-1 font-semibold text-emerald-800 hover:bg-emerald-100"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
 
         {!isLoaded ? (
 
@@ -1251,50 +1235,66 @@ export default function LessonTwoPage() {
 
           <>
 
+            {notification && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm font-medium text-green-700 shadow-sm"
+              >
+                {notification}
+              </div>
+            )}
+
+            {apiError && (
+              <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+                {apiError}
+              </div>
+            )}
+
             {/* DASHBOARD STATISTICS */}
 
-            <div className="mb-6 grid grid-cols-2 gap-3 sm:mb-8 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
+            <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
 
-              <div className="min-w-0 rounded-xl bg-white p-4 shadow-sm sm:p-5 lg:p-6">
+              <div className="rounded-xl bg-white p-6 shadow-sm">
                 <p className="text-sm text-slate-500">
                   Total Projects
                 </p>
 
-                <h2 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
+                <h2 className="mt-2 text-3xl font-bold">
                   {totalProjects}
                 </h2>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-white p-4 shadow-sm sm:p-5 lg:p-6">
+              <div className="rounded-xl bg-white p-6 shadow-sm">
                 <p className="text-sm text-slate-500">
                   Total Tasks
                 </p>
 
-                <h2 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
+                <h2 className="mt-2 text-3xl font-bold">
                   {totalTasks}
                 </h2>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-white p-4 shadow-sm sm:p-5 lg:p-6">
+              <div className="rounded-xl bg-white p-6 shadow-sm">
                 <p className="text-sm text-slate-500">
                   Completed Tasks
                 </p>
 
-                <h2 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
+                <h2 className="mt-2 text-3xl font-bold">
                   {completedTasks}
                 </h2>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-white p-4 shadow-sm sm:p-5 lg:p-6">
+              <div className="rounded-xl bg-white p-6 shadow-sm">
                 <p className="text-sm text-slate-500">In Progress</p>
-                <h2 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
+                <h2 className="mt-2 text-3xl font-bold">
                   {projects.reduce((total, project) => total + project.tasks.filter((task) => task.status === "In Progress").length, 0)}
                 </h2>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-white p-4 shadow-sm sm:p-5 lg:p-6">
+              <div className="rounded-xl bg-white p-6 shadow-sm">
                 <p className="text-sm text-slate-500">To Do</p>
-                <h2 className="mt-2 break-words text-2xl font-bold sm:text-3xl">
+                <h2 className="mt-2 text-3xl font-bold">
                   {projects.reduce((total, project) => total + project.tasks.filter((task) => task.status === "To Do").length, 0)}
                 </h2>
               </div>
@@ -1303,7 +1303,7 @@ export default function LessonTwoPage() {
 
             {/* CREATE NEW PROJECT */}
 
-            <section className="mb-6 rounded-xl bg-white p-4 shadow-sm sm:mb-8 sm:p-6">
+            <section className="mb-8 rounded-xl bg-white p-4 shadow-sm sm:p-6">
 
               <h2 className="mb-4 text-xl font-bold">
                 Create New Project
@@ -1332,7 +1332,7 @@ export default function LessonTwoPage() {
 
                 <button
                   type="submit"
-                  className="min-h-11 w-full rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 sm:w-auto"
+                  className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
                 >
                   + Add Project
                 </button>
@@ -1448,7 +1448,7 @@ export default function LessonTwoPage() {
                     Showing {filteredProjects.length} of {totalProjects} projects
                   </p>
 
-                  <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2 sm:gap-5">
+                  <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
 
                     {filteredProjects.map((project) => (
 
