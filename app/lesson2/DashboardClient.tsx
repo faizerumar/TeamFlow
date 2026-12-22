@@ -26,6 +26,15 @@ type Project = {
   tasks: Task[];
 };
 
+type WorkspaceMember = {
+  id: number;
+  userId: number;
+  name: string;
+  email: string;
+  role: "OWNER" | "ADMIN" | "MEMBER";
+  joinedAt: string;
+};
+
 type ProjectStatus = "Pending" | "In Progress" | "Completed";
 type TaskSortOption = "Default" | "Priority" | "Due Date" | "Status";
 
@@ -911,6 +920,11 @@ export default function LessonTwoPage() {
   const [projects, setProjects] =
     useState<Project[]>(initialProjects);
 
+    // WORKSPACE MEMBERS STATE
+const [members, setMembers] = useState<WorkspaceMember[]>([]);
+const [membersLoading, setMembersLoading] = useState(true);
+const [membersError, setMembersError] = useState("");
+
   const [projectName, setProjectName] = useState("");
   const [error, setError] = useState("");
 
@@ -961,6 +975,72 @@ export default function LessonTwoPage() {
 
     setProjects(migrated);
   }
+
+// ========================================
+// LOAD WORKSPACE MEMBERS
+// ========================================
+
+async function loadMembersFromApi() {
+  try {
+    setMembersLoading(true);
+    setMembersError("");
+
+    const data = await apiRequest("/api/workspace/members", {
+      method: "GET",
+      cache: "no-store",
+    });
+
+    if (
+      !isRecord(data) ||
+      !Array.isArray(data.members)
+    ) {
+      throw new Error("Unexpected workspace members response.");
+    }
+
+    const validMembers: WorkspaceMember[] = [];
+
+    for (const member of data.members) {
+      if (
+        !isRecord(member) ||
+        typeof member.id !== "number" ||
+        typeof member.userId !== "number" ||
+        typeof member.name !== "string" ||
+        typeof member.email !== "string" ||
+        !["OWNER", "ADMIN", "MEMBER"].includes(
+          String(member.role)
+        ) ||
+        typeof member.joinedAt !== "string"
+      ) {
+        throw new Error("Invalid workspace member data.");
+      }
+
+      validMembers.push({
+        id: member.id,
+        userId: member.userId,
+        name: member.name,
+        email: member.email,
+        role: member.role as WorkspaceMember["role"],
+        joinedAt: member.joinedAt,
+      });
+    }
+
+    setMembers(validMembers);
+  } catch (requestError) {
+    console.error("Unable to load workspace members:", requestError);
+
+    setMembersError(
+      requestError instanceof Error
+        ? requestError.message
+        : "Unable to load workspace members."
+    );
+  } finally {
+    setMembersLoading(false);
+  }
+}
+
+useEffect(() => {
+  loadMembersFromApi();
+}, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -1869,14 +1949,118 @@ export default function LessonTwoPage() {
 
               )}
 
+
             </section>
 
           </>
 
         )}
 
+        {/* WORKSPACE MEMBERS */}
+
+        <section className="mt-8 rounded-xl bg-white p-4 shadow-sm sm:p-6">
+
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">
+                Workspace Members
+              </h2>
+
+              <p className="mt-1 text-sm text-slate-500">
+                People who belong to your TeamFlow workspace.
+              </p>
+            </div>
+
+            <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">
+              {members.length} {members.length === 1 ? "Member" : "Members"}
+            </span>
+          </div>
+
+          {membersLoading ? (
+
+            <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+              Loading workspace members...
+            </p>
+
+          ) : membersError ? (
+
+            <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+              <p className="text-sm text-red-700">
+                {membersError}
+              </p>
+
+              <button
+                type="button"
+                onClick={loadMembersFromApi}
+                className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+              >
+                Retry
+              </button>
+            </div>
+
+          ) : members.length === 0 ? (
+
+            <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+              No workspace members found.
+            </p>
+
+          ) : (
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-left">
+                <thead>
+                  <tr className="border-b border-slate-200 text-sm text-slate-500">
+                    <th className="px-4 py-3 font-semibold">Name</th>
+                    <th className="px-4 py-3 font-semibold">Email</th>
+                    <th className="px-4 py-3 font-semibold">Role</th>
+                    <th className="px-4 py-3 font-semibold">Joined</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {members.map((member) => (
+                    <tr
+                      key={member.id}
+                      className="border-b border-slate-100 last:border-0"
+                    >
+                      <td className="px-4 py-4 font-medium text-slate-800">
+                        {member.name}
+                      </td>
+
+                      <td className="px-4 py-4 text-sm text-slate-600">
+                        {member.email}
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            member.role === "OWNER"
+                              ? "bg-purple-100 text-purple-700"
+                              : member.role === "ADMIN"
+                                ? "bg-blue-100 text-blue-700"
+                                : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {member.role}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-4 text-sm text-slate-600">
+                        {new Date(member.joinedAt).toLocaleDateString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+          )}
+
+        </section>
+
       </div>
 
     </main>
+
   );
 }
