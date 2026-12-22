@@ -925,6 +925,13 @@ const [members, setMembers] = useState<WorkspaceMember[]>([]);
 const [membersLoading, setMembersLoading] = useState(true);
 const [membersError, setMembersError] = useState("");
 
+// WORKSPACE INVITATION STATE
+const [invitationEmail, setInvitationEmail] = useState("");
+const [invitationRole, setInvitationRole] = useState<"ADMIN" | "MEMBER">("MEMBER");
+const [invitationLoading, setInvitationLoading] = useState(false);
+const [invitationError, setInvitationError] = useState("");
+const [invitationLink, setInvitationLink] = useState("");
+const [invitationCopied, setInvitationCopied] = useState(false);
   const [projectName, setProjectName] = useState("");
   const [error, setError] = useState("");
 
@@ -1035,6 +1042,67 @@ async function loadMembersFromApi() {
     );
   } finally {
     setMembersLoading(false);
+  }
+}
+
+
+// ==========================================
+// CREATE WORKSPACE INVITATION
+// ==========================================
+
+async function createWorkspaceInvitation() {
+  try {
+    setInvitationLoading(true);
+    setInvitationError("");
+    setInvitationLink("");
+    setInvitationCopied(false);
+
+    const data = await apiRequest("/api/workspace/invitations", {
+      method: "POST",
+      body: JSON.stringify({
+        email: invitationEmail.trim(),
+        role: invitationRole,
+      }),
+    });
+
+    if (
+      !isRecord(data) ||
+      typeof data.invitationPath !== "string" ||
+      !data.invitationPath.startsWith("/invite/")
+    ) {
+      throw new Error("Unexpected invitation response.");
+    }
+
+    const fullInvitationLink =
+      `${window.location.origin}${data.invitationPath}`;
+
+    setInvitationLink(fullInvitationLink);
+    setInvitationEmail("");
+  } catch (requestError) {
+    console.error("Unable to create invitation:", requestError);
+
+    setInvitationError(
+      requestError instanceof Error
+        ? requestError.message
+        : "Unable to create invitation."
+    );
+  } finally {
+    setInvitationLoading(false);
+  }
+}
+
+// ==========================================
+// COPY INVITATION LINK
+// ==========================================
+
+async function copyInvitationLink() {
+  try {
+    await navigator.clipboard.writeText(invitationLink);
+    setInvitationCopied(true);
+  } catch {
+    setInvitationError(
+      "Unable to copy automatically. Please select and copy the link manually."
+    );
   }
 }
 
@@ -1974,6 +2042,89 @@ useEffect(() => {
             <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">
               {members.length} {members.length === 1 ? "Member" : "Members"}
             </span>
+          </div>
+
+                    {/* INVITE WORKSPACE MEMBER */}
+
+          <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <h3 className="text-lg font-semibold text-slate-900">
+              Invite a New Member
+            </h3>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Create an invitation link and share it with someone you want
+              to add to your workspace.
+            </p>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+
+              <input
+                type="email"
+                value={invitationEmail}
+                onChange={(event) => setInvitationEmail(event.target.value)}
+                placeholder="Enter email address"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:col-span-1"
+              />
+
+              <select
+                value={invitationRole}
+                onChange={(event) =>
+                  setInvitationRole(event.target.value as "ADMIN" | "MEMBER")
+                }
+                className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              >
+                <option value="MEMBER">Member</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+
+              <button
+                type="button"
+                onClick={createWorkspaceInvitation}
+                disabled={
+                  invitationLoading ||
+                  !invitationEmail.trim() ||
+                  !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invitationEmail.trim())
+                }
+                className="rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {invitationLoading ? "Creating..." : "Create Invitation"}
+              </button>
+
+            </div>
+
+            {invitationError && (
+              <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                {invitationError}
+              </p>
+            )}
+
+            {invitationLink && (
+              <div className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4">
+
+                <p className="text-sm font-semibold text-green-800">
+                  Invitation created successfully!
+                </p>
+
+                <p className="mt-2 break-all text-sm text-slate-700">
+                  {invitationLink}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={copyInvitationLink}
+                  className="mt-3 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800"
+                >
+                  {invitationCopied ? "Copied!" : "Copy Invitation Link"}
+                </button>
+
+                <p className="mt-2 text-xs text-green-800">
+                  This invitation link expires after 7 days. Share it only
+                  with the intended recipient.
+                </p>
+
+              </div>
+            )}
+
           </div>
 
           {membersLoading ? (
