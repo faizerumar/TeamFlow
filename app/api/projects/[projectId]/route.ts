@@ -1,5 +1,6 @@
 
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 
 type RouteContext = {
@@ -8,12 +9,65 @@ type RouteContext = {
   }>;
 };
 
-// PATCH: Rename an existing project.
+// Verify the authenticated user's workspace membership.
+async function getUserWorkspace() {
+  const session = await auth();
+
+  if (!session?.user?.id) {
+    return {
+      error: NextResponse.json(
+        { error: "Authentication required. Please sign in." },
+        { status: 401 }
+      ),
+      workspaceId: null,
+    };
+  }
+
+  const userId = Number(session.user.id);
+
+  if (!Number.isInteger(userId) || userId <= 0) {
+    return {
+      error: NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      ),
+      workspaceId: null,
+    };
+  }
+
+  const membership = await prisma.workspaceMember.findFirst({
+    where: { userId },
+    select: { workspaceId: true },
+  });
+
+  if (!membership) {
+    return {
+      error: NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      ),
+      workspaceId: null,
+    };
+  }
+
+  return {
+    error: null,
+    workspaceId: membership.workspaceId,
+  };
+}
+
+// PATCH: Rename a project within the user's workspace.
 export async function PATCH(
   request: Request,
   { params }: RouteContext
 ) {
   try {
+    const access = await getUserWorkspace();
+
+    if (access.error) {
+      return access.error;
+    }
+
     const { projectId } = await params;
     const id = Number(projectId);
 
@@ -24,7 +78,16 @@ export async function PATCH(
       );
     }
 
-    const body: unknown = await request.json();
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
 
     if (
       typeof body !== "object" ||
@@ -50,8 +113,11 @@ export async function PATCH(
       );
     }
 
-    const existingProject = await prisma.project.findUnique({
-      where: { id },
+    const existingProject = await prisma.project.findFirst({
+      where: {
+        id,
+        workspaceId: access.workspaceId!,
+      },
     });
 
     if (!existingProject) {
@@ -62,8 +128,12 @@ export async function PATCH(
     }
 
     const updatedProject = await prisma.project.update({
-      where: { id },
-      data: { name },
+      where: {
+        id,
+      },
+      data: {
+        name,
+      },
     });
 
     return NextResponse.json(updatedProject);
@@ -83,6 +153,12 @@ export async function DELETE(
   { params }: RouteContext
 ) {
   try {
+    const access = await getUserWorkspace();
+
+    if (access.error) {
+      return access.error;
+    }
+
     const { projectId } = await params;
     const id = Number(projectId);
 
@@ -93,8 +169,11 @@ export async function DELETE(
       );
     }
 
-    const existingProject = await prisma.project.findUnique({
-      where: { id },
+    const existingProject = await prisma.project.findFirst({
+      where: {
+        id,
+        workspaceId: access.workspaceId!,
+      },
       include: {
         _count: {
           select: { tasks: true },
@@ -120,7 +199,9 @@ export async function DELETE(
     }
 
     await prisma.project.delete({
-      where: { id },
+      where: {
+        id,
+      },
     });
 
     return NextResponse.json({

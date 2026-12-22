@@ -1,5 +1,6 @@
 
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 
 type RouteContext = {
@@ -20,6 +21,39 @@ export async function POST(
   { params }: RouteContext
 ) {
   try {
+    // 1. Check whether the user is logged in.
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "You must be logged in." },
+        { status: 401 }
+      );
+    }
+
+    const userId = Number(session.user.id);
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      );
+    }
+
+    // 2. Find the user's workspace membership.
+    const membership = await prisma.workspaceMember.findFirst({
+      where: { userId },
+      select: { workspaceId: true },
+    });
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      );
+    }
+
+    // 3. Validate the project ID.
     const { projectId } = await params;
     const id = Number(projectId);
 
@@ -30,6 +64,7 @@ export async function POST(
       );
     }
 
+    // 4. Validate the request body.
     const body: unknown = await request.json();
 
     if (
@@ -85,8 +120,13 @@ export async function POST(
       );
     }
 
-    const project = await prisma.project.findUnique({
-      where: { id },
+    // 5. Confirm that this project belongs to the user's workspace.
+    const project = await prisma.project.findFirst({
+      where: {
+        id,
+        workspaceId: membership.workspaceId,
+      },
+      select: { id: true },
     });
 
     if (!project) {
@@ -96,6 +136,7 @@ export async function POST(
       );
     }
 
+    // 6. Validate the calendar date.
     let parsedDueDate: Date | null = null;
 
     if (dueDate !== "") {
@@ -114,6 +155,7 @@ export async function POST(
       parsedDueDate = candidate;
     }
 
+    // 7. Calculate the next task position.
     const highestPosition = await prisma.task.aggregate({
       where: { projectId: id },
       _max: {
@@ -121,6 +163,7 @@ export async function POST(
       },
     });
 
+    // 8. Create the task.
     const task = await prisma.task.create({
       data: {
         title,
@@ -132,6 +175,7 @@ export async function POST(
       },
     });
 
+    // 9. Return the created task.
     return NextResponse.json(
       {
         id: task.id,

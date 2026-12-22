@@ -924,6 +924,21 @@ export default function LessonTwoPage() {
     return () => window.clearTimeout(timer);
   }, [notification]);
 
+  // ========================================
+  // BACKUP AND RESTORE STATE
+  // ========================================
+
+  const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [backupFile, setBackupFile] = useState<File | null>(null);
+  const [backupPreview, setBackupPreview] = useState<{
+    projects: Project[];
+    totalProjects: number;
+    totalTasks: number;
+  } | null>(null);
+  const [backupMessage, setBackupMessage] = useState("");
+  const [backupError, setBackupError] = useState("");
+
   const [isLoaded, setIsLoaded] = useState(false);
   const [apiError, setApiError] = useState("");
 
@@ -1080,6 +1095,219 @@ export default function LessonTwoPage() {
       );
     }
   }
+
+  // ========================================
+  // BACKUP: EXPORT PROJECTS AND TASKS
+  // ========================================
+
+  async function exportBackup() {
+    setIsExporting(true);
+    setBackupError("");
+    setBackupMessage("");
+
+    try {
+      // Fetch the latest data directly from PostgreSQL.
+      const data = await apiRequest("/api/projects", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      // Validate the server response.
+      const validatedProjects = migrateProjects(data);
+
+      if (validatedProjects === null) {
+        throw new Error("The server returned invalid project data.");
+      }
+
+      // Create a backup document.
+      const backup = {
+        application: "TeamFlow",
+        backupVersion: 1,
+        exportedAt: new Date().toISOString(),
+        projects: validatedProjects,
+      };
+
+      // Convert the backup into a downloadable JSON file.
+      const json = JSON.stringify(backup, null, 2);
+      const blob = new Blob([json], {
+        type: "application/json",
+      });
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      const date = new Date().toISOString().slice(0, 10);
+
+      link.href = url;
+      link.download = `teamflow-backup-${date}.json`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      URL.revokeObjectURL(url);
+
+      setBackupMessage(
+        `Backup downloaded successfully: ${validatedProjects.length} projects and ${validatedProjects.reduce(
+          (total, project) => total + project.tasks.length,
+          0
+        )} tasks.`
+      );
+    } catch (requestError) {
+      console.error("Backup export failed:", requestError);
+
+      setBackupError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to export the backup."
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
+  // ========================================
+  // BACKUP: VALIDATE AND PREVIEW FILE
+  // ========================================
+
+  async function previewBackup(file: File) {
+    setBackupFile(file);
+    setBackupPreview(null);
+    setBackupError("");
+    setBackupMessage("");
+
+    try {
+      if (!file.name.toLowerCase().endsWith(".json")) {
+        throw new Error("Please select a JSON backup file.");
+      }
+
+      if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+        throw new Error("The backup file must be between 1 byte and 10 MB.");
+      }
+
+      const fileText = await file.text();
+      const parsed: unknown = JSON.parse(fileText);
+
+      let projectData: unknown = parsed;
+
+      if (isRecord(parsed)) {
+        if (
+          parsed.application !== "TeamFlow" ||
+          parsed.backupVersion !== 1 ||
+          !("projects" in parsed)
+        ) {
+          throw new Error("This is not a supported TeamFlow backup.");
+        }
+
+        projectData = parsed.projects;
+      }
+
+      const validatedProjects = migrateProjects(projectData);
+
+      if (
+        validatedProjects === null ||
+        validatedProjects.length === 0 ||
+        validatedProjects.length > 100
+      ) {
+        throw new Error("The backup contains invalid or unsupported project data.");
+      }
+
+      const totalTasks = validatedProjects.reduce(
+        (total, project) => total + project.tasks.length,
+        0
+      );
+
+      setBackupPreview({
+        projects: validatedProjects,
+        totalProjects: validatedProjects.length,
+        totalTasks,
+      });
+
+      setBackupMessage("Backup validated successfully. Review the preview before restoring.");
+    } catch (requestError) {
+      console.error("Backup validation failed:", requestError);
+
+      setBackupFile(null);
+
+      setBackupError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to read this backup file."
+      );
+    }
+  }
+
+  // ========================================
+  // BACKUP: RESTORE PROJECTS AND TASKS
+  // ========================================
+
+  async function restoreBackup() {
+    if (!backupPreview) {
+      setBackupError("Please select and validate a backup first.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Restore ${backupPreview.totalProjects} projects and ${backupPreview.totalTasks} tasks?\n\nThis will ADD them to your current workspace. Existing projects will not be deleted.`
+    );
+
+    if (!confirmed) return;
+
+    setIsImporting(true);
+    setBackupError("");
+    setBackupMessage("");
+
+    try {
+      const migrationId = crypto.randomUUID();
+
+      const importProjects = backupPreview.projects.map((project) => ({
+        name: project.name,
+        tasks: project.tasks.map((task) => ({
+          title: task.title,
+          status: task.status,
+          priority: task.priority,
+          dueDate: task.dueDate,
+        })),
+      }));
+
+      const result = await apiRequest("/api/projects/import", {
+        method: "POST",
+        body: JSON.stringify({
+          migrationId,
+          projects: importProjects,
+        }),
+      });
+
+      if (!isRecord(result)) {
+        throw new Error("The server returned an unexpected import response.");
+      }
+
+      if (result.alreadyImported === true) {
+        throw new Error("This backup has already been imported.");
+      }
+
+      // Refresh dashboard using the authoritative database data.
+      await loadProjectsFromApi();
+
+      setBackupMessage(
+        `Restore completed successfully: ${backupPreview.totalProjects} projects and ${backupPreview.totalTasks} tasks imported.`
+      );
+
+      setBackupFile(null);
+      setBackupPreview(null);
+    } catch (requestError) {
+      console.error("Backup restoration failed:", requestError);
+
+      setBackupError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to restore this backup."
+      );
+    } finally {
+      setIsImporting(false);
+    }
+  }
+
 
   // ========================================
   // 14. ADD PROJECT
@@ -1315,6 +1543,150 @@ export default function LessonTwoPage() {
               </div>
 
             </div>
+
+
+            {/* BACKUP AND RESTORE */}
+
+            <section className="mb-8 rounded-xl bg-white p-4 shadow-sm sm:p-6">
+              <h2 className="mb-2 text-xl font-bold text-slate-900">
+                Backup & Restore
+              </h2>
+
+              <p className="mb-5 text-sm text-slate-500">
+                Download a copy of your projects or restore projects from a
+                previously saved TeamFlow backup.
+              </p>
+
+              <div className="grid gap-5 md:grid-cols-2">
+
+                {/* EXPORT BACKUP */}
+
+                <div className="rounded-lg border border-slate-200 p-4">
+                  <h3 className="mb-2 font-semibold text-slate-800">
+                    Download Backup
+                  </h3>
+
+                  <p className="mb-4 text-sm text-slate-500">
+                    Download all current projects and tasks from PostgreSQL
+                    as a JSON file.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => void exportBackup()}
+                    disabled={isExporting || isImporting}
+                    className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isExporting ? "Preparing Backup..." : "Download Backup"}
+                  </button>
+                </div>
+
+                {/* IMPORT BACKUP */}
+
+                <div className="rounded-lg border border-slate-200 p-4">
+                  <h3 className="mb-2 font-semibold text-slate-800">
+                    Restore Backup
+                  </h3>
+
+                  <p className="mb-4 text-sm text-slate-500">
+                    Select a previously downloaded TeamFlow JSON backup.
+                    Review its contents before restoring.
+                  </p>
+
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    disabled={isImporting || isExporting}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+
+                      if (file) {
+                        void previewBackup(file);
+                      } else {
+                        setBackupFile(null);
+                        setBackupPreview(null);
+                      }
+                    }}
+                    aria-label="Select TeamFlow backup file"
+                    className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+                  />
+
+                  {backupFile && (
+                    <p className="mt-3 break-all text-xs text-slate-500">
+                      Selected file: {backupFile.name}
+                    </p>
+                  )}
+                </div>
+
+              </div>
+
+              {/* BACKUP PREVIEW */}
+
+              {backupPreview && (
+                <div className="mt-5 rounded-lg border border-blue-200 bg-blue-50 p-4">
+                  <h3 className="mb-3 font-semibold text-blue-900">
+                    Backup Preview
+                  </h3>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm text-blue-700">
+                        Projects
+                      </p>
+                      <p className="text-2xl font-bold text-blue-900">
+                        {backupPreview.totalProjects}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-blue-700">
+                        Tasks
+                      </p>
+                      <p className="text-2xl font-bold text-blue-900">
+                        {backupPreview.totalTasks}
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="mt-3 text-xs text-blue-800">
+                    Restoring will add these records to your existing
+                    workspace. Existing projects will not be deleted.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => void restoreBackup()}
+                    disabled={isImporting || isExporting}
+                    className="mt-4 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isImporting ? "Restoring Backup..." : "Restore Backup"}
+                  </button>
+                </div>
+              )}
+
+              {/* SUCCESS MESSAGE */}
+
+              {backupMessage && (
+                <div
+                  className="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800"
+                  role="status"
+                >
+                  {backupMessage}
+                </div>
+              )}
+
+              {/* ERROR MESSAGE */}
+
+              {backupError && (
+                <div
+                  className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                  role="alert"
+                >
+                  {backupError}
+                </div>
+              )}
+            </section>
+
 
             {/* CREATE NEW PROJECT */}
 

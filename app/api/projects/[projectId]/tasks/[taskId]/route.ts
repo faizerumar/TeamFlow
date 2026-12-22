@@ -1,5 +1,6 @@
 
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 
 type RouteContext = {
@@ -27,6 +28,39 @@ export async function PATCH(
   { params }: RouteContext
 ) {
   try {
+    // 1. Authenticate the user.
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "You must be logged in." },
+        { status: 401 }
+      );
+    }
+
+    const userId = Number(session.user.id);
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      );
+    }
+
+    // 2. Find the user's workspace.
+    const membership = await prisma.workspaceMember.findFirst({
+      where: { userId },
+      select: { workspaceId: true },
+    });
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      );
+    }
+
+    // 3. Validate IDs.
     const { projectId, taskId } = await params;
 
     const projectIdNumber = Number(projectId);
@@ -44,6 +78,7 @@ export async function PATCH(
       );
     }
 
+    // 4. Validate request body.
     const body: unknown = await request.json();
 
     if (
@@ -163,10 +198,17 @@ export async function PATCH(
       );
     }
 
+    // 5. Confirm that the task belongs to this project
+    // and that the project belongs to the user's workspace.
     const existingTask = await prisma.task.findFirst({
       where: {
         id: taskIdNumber,
         projectId: projectIdNumber,
+        project: {
+          is: {
+            workspaceId: membership.workspaceId,
+          },
+        },
       },
     });
 
@@ -177,6 +219,7 @@ export async function PATCH(
       );
     }
 
+    // 6. Update the task.
     const updatedTask = await prisma.task.update({
       where: { id: taskIdNumber },
       data: updates,
@@ -218,6 +261,39 @@ export async function DELETE(
   { params }: RouteContext
 ) {
   try {
+    // 1. Authenticate the user.
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "You must be logged in." },
+        { status: 401 }
+      );
+    }
+
+    const userId = Number(session.user.id);
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      );
+    }
+
+    // 2. Find the user's workspace.
+    const membership = await prisma.workspaceMember.findFirst({
+      where: { userId },
+      select: { workspaceId: true },
+    });
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      );
+    }
+
+    // 3. Validate IDs.
     const { projectId, taskId } = await params;
 
     const projectIdNumber = Number(projectId);
@@ -235,11 +311,19 @@ export async function DELETE(
       );
     }
 
+    // 4. Confirm that the task belongs to this project
+    // and that the project belongs to the user's workspace.
     const existingTask = await prisma.task.findFirst({
       where: {
         id: taskIdNumber,
         projectId: projectIdNumber,
+        project: {
+          is: {
+            workspaceId: membership.workspaceId,
+          },
+        },
       },
+      select: { id: true },
     });
 
     if (!existingTask) {
@@ -249,6 +333,7 @@ export async function DELETE(
       );
     }
 
+    // 5. Delete the task.
     await prisma.task.delete({
       where: {
         id: taskIdNumber,
