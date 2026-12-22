@@ -6,7 +6,6 @@ import prisma from "@/lib/prisma";
 
 export async function POST(request: Request) {
   try {
-    // 1. Read the request body.
     let body: unknown;
 
     try {
@@ -31,7 +30,6 @@ export async function POST(request: Request) {
 
     const data = body as Record<string, unknown>;
 
-    // 2. Validate input types.
     const name =
       typeof data.name === "string" ? data.name.trim() : "";
 
@@ -43,7 +41,6 @@ export async function POST(request: Request) {
     const password =
       typeof data.password === "string" ? data.password : "";
 
-    // 3. Validate name.
     if (name.length < 2 || name.length > 80) {
       return NextResponse.json(
         { error: "Name must contain between 2 and 80 characters." },
@@ -51,7 +48,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // 4. Validate email.
     if (
       email.length > 254 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
@@ -62,15 +58,15 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Validate password.
     if (password.length < 8 || password.length > 72) {
       return NextResponse.json(
-        { error: "Password must contain between 8 and 72 characters." },
+        {
+          error: "Password must contain between 8 and 72 characters.",
+        },
         { status: 400 }
       );
     }
 
-    // 6. Check whether the email already exists.
     const existingUser = await prisma.user.findUnique({
       where: { email },
       select: { id: true },
@@ -83,34 +79,56 @@ export async function POST(request: Request) {
       );
     }
 
-    // 7. Hash the password.
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // 8. Create the user account.
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        passwordHash,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        createdAt: true,
-      },
+    // Create all three records atomically.
+    const result = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          name,
+          email,
+          passwordHash,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          createdAt: true,
+        },
+      });
+
+      const workspace = await tx.workspace.create({
+        data: {
+          name: `${name}'s Workspace`,
+          createdById: user.id,
+        },
+        select: {
+          id: true,
+          name: true,
+        },
+      });
+
+      await tx.workspaceMember.create({
+        data: {
+          userId: user.id,
+          workspaceId: workspace.id,
+          role: "OWNER",
+        },
+      });
+
+      return { user, workspace };
     });
 
-    // 9. Return safe account information.
     return NextResponse.json(
       {
-        message: "Account created successfully.",
-        user,
+        message: "Account and workspace created successfully.",
+        user: result.user,
+        workspace: result.workspace,
       },
       { status: 201 }
     );
+
   } catch (error) {
-    // Handle a possible duplicate email race condition.
     if (
       typeof error === "object" &&
       error !== null &&
