@@ -170,17 +170,14 @@ export async function POST(request: Request) {
     );
 
     const result = await prisma.$transaction(async (tx) => {
-      const existingMigration = await tx.dataMigration.findUnique({
-        where: { id: body.migrationId as string },
+      const migrationResult = await tx.dataMigration.createMany({
+        data: [{ id: body.migrationId as string }],
+        skipDuplicates: true,
       });
 
-      if (existingMigration) {
+      if (migrationResult.count === 0) {
         return { alreadyImported: true };
       }
-
-      await tx.dataMigration.create({
-        data: { id: body.migrationId as string },
-      });
 
       const highestPosition = await tx.project.aggregate({
         where: {

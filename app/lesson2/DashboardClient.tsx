@@ -1237,6 +1237,7 @@ export default function LessonTwoPage() {
     }
   }
 
+  
   // ========================================
   // BACKUP: RESTORE PROJECTS AND TASKS
   // ========================================
@@ -1258,8 +1259,6 @@ export default function LessonTwoPage() {
     setBackupMessage("");
 
     try {
-      const migrationId = crypto.randomUUID();
-
       const importProjects = backupPreview.projects.map((project) => ({
         name: project.name,
         tasks: project.tasks.map((task) => ({
@@ -1269,6 +1268,18 @@ export default function LessonTwoPage() {
           dueDate: task.dueDate,
         })),
       }));
+
+      // Generate a consistent fingerprint for this backup.
+      const backupContent = JSON.stringify(importProjects);
+
+      const hashBuffer = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(backupContent)
+      );
+
+      const migrationId = Array.from(new Uint8Array(hashBuffer))
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
 
       const result = await apiRequest("/api/projects/import", {
         method: "POST",
@@ -1286,7 +1297,6 @@ export default function LessonTwoPage() {
         throw new Error("This backup has already been imported.");
       }
 
-      // Refresh dashboard using the authoritative database data.
       await loadProjectsFromApi();
 
       setBackupMessage(
@@ -1307,6 +1317,7 @@ export default function LessonTwoPage() {
       setIsImporting(false);
     }
   }
+
 
 
   // ========================================
