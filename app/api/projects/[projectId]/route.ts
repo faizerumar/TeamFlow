@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
+import { getActiveWorkspaceMembership } from "@/lib/workspace";
 
 type RouteContext = {
   params: Promise<{
@@ -9,75 +10,54 @@ type RouteContext = {
   }>;
 };
 
-// Verify the authenticated user's workspace membership.
-async function getUserWorkspace() {
-  const session = await auth();
-
-  if (!session?.user?.id) {
-    return {
-      error: NextResponse.json(
-        { error: "Authentication required. Please sign in." },
-        { status: 401 }
-      ),
-      workspaceId: null,
-    };
-  }
-
-  const userId = Number(session.user.id);
-
-  if (!Number.isInteger(userId) || userId <= 0) {
-    return {
-      error: NextResponse.json(
-        { error: "Invalid user session." },
-        { status: 401 }
-      ),
-      workspaceId: null,
-    };
-  }
-
-  const membership = await prisma.workspaceMember.findFirst({
-    where: { userId },
-    select: { workspaceId: true },
-  });
-
-  if (!membership) {
-    return {
-      error: NextResponse.json(
-        { error: "You do not belong to a workspace." },
-        { status: 403 }
-      ),
-      workspaceId: null,
-    };
-  }
-
-  return {
-    error: null,
-    workspaceId: membership.workspaceId,
-  };
-}
-
-// PATCH: Rename a project within the user's workspace.
+// PATCH: Rename a project within the active workspace.
 export async function PATCH(
   request: Request,
   { params }: RouteContext
 ) {
   try {
-    const access = await getUserWorkspace();
+    // 1. Authenticate the user.
+    const session = await auth();
 
-    if (access.error) {
-      return access.error;
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "Authentication required. Please sign in." },
+        { status: 401 }
+      );
     }
 
+    const userId = Number(session.user.id);
+
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      );
+    }
+
+    // 2. Resolve the active workspace.
+    const membership =
+      await getActiveWorkspaceMembership(userId);
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      );
+    }
+
+    // 3. Validate the project ID.
     const { projectId } = await params;
     const id = Number(projectId);
 
-    if (!Number.isInteger(id) || id <= 0) {
+    if (!Number.isSafeInteger(id) || id <= 0) {
       return NextResponse.json(
         { error: "Invalid project ID." },
         { status: 400 }
       );
     }
 
+    // 4. Read and validate the request body.
     let body: unknown;
 
     try {
@@ -113,28 +93,38 @@ export async function PATCH(
       );
     }
 
-    const existingProject = await prisma.project.findFirst({
+    // 5. Update only a project in the active workspace.
+    const updateResult = await prisma.project.updateMany({
       where: {
         id,
-        workspaceId: access.workspaceId!,
+        workspaceId: membership.workspaceId,
+      },
+      data: {
+        name,
       },
     });
 
-    if (!existingProject) {
+    if (updateResult.count === 0) {
       return NextResponse.json(
         { error: "Project not found." },
         { status: 404 }
       );
     }
 
-    const updatedProject = await prisma.project.update({
+    // 6. Retrieve the updated project.
+    const updatedProject = await prisma.project.findFirst({
       where: {
         id,
-      },
-      data: {
-        name,
+        workspaceId: membership.workspaceId,
       },
     });
+
+    if (!updatedProject) {
+      return NextResponse.json(
+        { error: "Project not found." },
+        { status: 404 }
+      );
+    }
 
     return NextResponse.json(updatedProject);
   } catch (error) {
@@ -153,26 +143,52 @@ export async function DELETE(
   { params }: RouteContext
 ) {
   try {
-    const access = await getUserWorkspace();
+    // 1. Authenticate the user.
+    const session = await auth();
 
-    if (access.error) {
-      return access.error;
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "Authentication required. Please sign in." },
+        { status: 401 }
+      );
     }
 
+    const userId = Number(session.user.id);
+
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      );
+    }
+
+    // 2. Resolve the active workspace.
+    const membership =
+      await getActiveWorkspaceMembership(userId);
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      );
+    }
+
+    // 3. Validate the project ID.
     const { projectId } = await params;
     const id = Number(projectId);
 
-    if (!Number.isInteger(id) || id <= 0) {
+    if (!Number.isSafeInteger(id) || id <= 0) {
       return NextResponse.json(
         { error: "Invalid project ID." },
         { status: 400 }
       );
     }
 
+    // 4. Find the project inside the active workspace.
     const existingProject = await prisma.project.findFirst({
       where: {
         id,
-        workspaceId: access.workspaceId!,
+        workspaceId: membership.workspaceId,
       },
       include: {
         _count: {
@@ -188,6 +204,7 @@ export async function DELETE(
       );
     }
 
+    // 5. Prevent deleting projects that contain tasks.
     if (existingProject._count.tasks > 0) {
       return NextResponse.json(
         {
@@ -198,11 +215,27 @@ export async function DELETE(
       );
     }
 
-    await prisma.project.delete({
+    // 6. Delete only if the project still belongs to
+    // the active workspace and still has no tasks.
+    const deleteResult = await prisma.project.deleteMany({
       where: {
         id,
+        workspaceId: membership.workspaceId,
+        tasks: {
+          none: {},
+        },
       },
     });
+
+    if (deleteResult.count === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "The project could not be deleted. It may have changed or received tasks. Please try again.",
+        },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       message: "Project deleted successfully.",
