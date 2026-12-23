@@ -922,6 +922,9 @@ export default function LessonTwoPage() {
 
     // WORKSPACE MEMBERS STATE
 const [members, setMembers] = useState<WorkspaceMember[]>([]);
+const [currentUserRole, setCurrentUserRole] = useState<
+  "OWNER" | "ADMIN" | "MEMBER" | null
+>(null);
 const [membersLoading, setMembersLoading] = useState(true);
 const [membersError, setMembersError] = useState("");
 
@@ -997,12 +1000,22 @@ async function loadMembersFromApi() {
       cache: "no-store",
     });
 
-    if (
-      !isRecord(data) ||
-      !Array.isArray(data.members)
-    ) {
-      throw new Error("Unexpected workspace members response.");
-    }
+  if (
+  !isRecord(data) ||
+  !Array.isArray(data.members) ||
+  !isRecord(data.currentUser) ||
+  typeof data.currentUser.userId !== "number" ||
+  !["OWNER", "ADMIN", "MEMBER"].includes(
+    String(data.currentUser.role)
+  )
+) {
+  throw new Error("Unexpected workspace members response.");
+}
+
+// Store the logged-in user's workspace role.
+setCurrentUserRole(
+  data.currentUser.role as "OWNER" | "ADMIN" | "MEMBER"
+);
 
     const validMembers: WorkspaceMember[] = [];
 
@@ -2032,7 +2045,10 @@ useEffect(() => {
             <div>
               <h2 className="text-xl font-bold text-slate-900">
                 Workspace Members
-              </h2>
+              </h2><p className="text-sm text-red-600">
+  Debug role: {currentUserRole ?? "Not loaded"}
+</p>
+
 
               <p className="mt-1 text-sm text-slate-500">
                 People who belong to your TeamFlow workspace.
@@ -2044,9 +2060,11 @@ useEffect(() => {
             </span>
           </div>
 
-                    {/* INVITE WORKSPACE MEMBER */}
+  {/* INVITE WORKSPACE MEMBER */}
 
-          <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+{(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
+  <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+
             <h3 className="text-lg font-semibold text-slate-900">
               Invite a New Member
             </h3>
@@ -2073,8 +2091,11 @@ useEffect(() => {
                 }
                 className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               >
-                <option value="MEMBER">Member</option>
-                <option value="ADMIN">Admin</option>
+               <option value="MEMBER">Member</option>
+
+{currentUserRole === "OWNER" && (
+  <option value="ADMIN">Admin</option>
+)}
               </select>
 
               <button
@@ -2125,7 +2146,8 @@ useEffect(() => {
               </div>
             )}
 
-          </div>
+            </div>
+        )}
 
           {membersLoading ? (
 

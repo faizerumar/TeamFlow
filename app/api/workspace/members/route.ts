@@ -6,7 +6,6 @@ import prisma from "@/lib/prisma";
 
 // GET: Retrieve all members of the logged-in user's workspace.
 export async function GET() {
-  // Wait for an incoming request before accessing request-specific data.
   await connection();
 
   try {
@@ -33,7 +32,10 @@ export async function GET() {
     // 3. Find the user's workspace membership.
     const membership = await prisma.workspaceMember.findFirst({
       where: { userId },
-      select: { workspaceId: true },
+      select: {
+        workspaceId: true,
+        role: true,
+      },
     });
 
     if (!membership) {
@@ -62,8 +64,13 @@ export async function GET() {
       },
     });
 
-    // 5. Return safe member information.
+    // 5. Return current user information and safe member information.
     return NextResponse.json({
+      currentUser: {
+        userId,
+        role: membership.role,
+      },
+
       members: members.map((member) => ({
         id: member.id,
         userId: member.user.id,
