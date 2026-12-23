@@ -4,11 +4,10 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 
 import prisma from "@/lib/prisma";
+import { getActiveWorkspaceMembership } from "@/lib/workspace";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: {
-    strategy: "jwt",
-  },
+  session: { strategy: "jwt" },
 
   pages: {
     signIn: "/login",
@@ -19,14 +18,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       name: "Email and Password",
 
       credentials: {
-        email: {
-          label: "Email",
-          type: "email",
-        },
-        password: {
-          label: "Password",
-          type: "password",
-        },
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
       },
 
       async authorize(credentials) {
@@ -40,28 +33,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             ? credentials.password
             : "";
 
-        if (!email || !password) {
-          return null;
-        }
+        if (!email || !password) return null;
 
         const user = await prisma.user.findUnique({
-          where: {
-            email,
-          },
+          where: { email },
         });
 
-        if (!user) {
-          return null;
-        }
+        if (!user) return null;
 
         const passwordMatches = await bcrypt.compare(
           password,
           user.passwordHash
         );
 
-        if (!passwordMatches) {
-          return null;
-        }
+        if (!passwordMatches) return null;
 
         return {
           id: String(user.id),
@@ -84,6 +69,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async session({ session, token }) {
       if (session.user && token.sub) {
         session.user.id = token.sub;
+
+        const userId = Number(token.sub);
+
+        if (Number.isSafeInteger(userId) && userId > 0) {
+          const membership =
+            await getActiveWorkspaceMembership(userId);
+
+          session.user.activeWorkspaceId =
+            membership?.workspaceId ?? null;
+
+          session.user.activeWorkspaceName =
+            membership?.workspaceName ?? null;
+        } else {
+          session.user.activeWorkspaceId = null;
+          session.user.activeWorkspaceName = null;
+        }
       }
 
       return session;

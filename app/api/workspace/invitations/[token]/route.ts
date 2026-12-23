@@ -154,7 +154,9 @@ export async function POST(
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true },
+      select: {
+        email: true,
+      },
     });
 
     if (!user) {
@@ -286,6 +288,18 @@ export async function POST(
           userId,
           workspaceId: currentInvitation.workspaceId,
           role: currentInvitation.role,
+        },
+      });
+
+      // Select the invited workspace only if the user
+      // does not already have an active workspace.
+      await tx.user.updateMany({
+        where: {
+          id: userId,
+          activeWorkspaceId: null,
+        },
+        data: {
+          activeWorkspaceId: currentInvitation.workspaceId,
         },
       });
 

@@ -104,7 +104,10 @@ export async function POST(request: Request) {
 
     if (existingUser) {
       return NextResponse.json(
-        { error: "An account with this email address already exists. Please log in instead." },
+        {
+          error:
+            "An account with this email address already exists. Please log in instead.",
+        },
         { status: 409 }
       );
     }
@@ -174,6 +177,7 @@ export async function POST(request: Request) {
             name,
             email,
             passwordHash,
+            activeWorkspaceId: invitation.workspaceId,
           },
           select: {
             id: true,
@@ -251,6 +255,13 @@ export async function POST(request: Request) {
           userId: user.id,
           workspaceId: workspace.id,
           role: "OWNER",
+        },
+      });
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          activeWorkspaceId: workspace.id,
         },
       });
 
