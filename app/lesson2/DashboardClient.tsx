@@ -927,6 +927,8 @@ const [currentUserRole, setCurrentUserRole] = useState<
 >(null);
 const [membersLoading, setMembersLoading] = useState(true);
 const [membersError, setMembersError] = useState("");
+const [memberActionLoading, setMemberActionLoading] = useState<number | null>(null);
+const [memberActionError, setMemberActionError] = useState("");
 
 // WORKSPACE INVITATION STATE
 const [invitationEmail, setInvitationEmail] = useState("");
@@ -1057,6 +1059,80 @@ setCurrentUserRole(
     setMembersLoading(false);
   }
 }
+
+
+// ==========================================
+// UPDATE WORKSPACE MEMBER ROLE
+// ==========================================
+
+async function updateWorkspaceMemberRole(
+  memberId: number,
+  newRole: "ADMIN" | "MEMBER"
+) {
+  try {
+    setMemberActionLoading(memberId);
+    setMemberActionError("");
+
+    await apiRequest(`/api/workspace/members/${memberId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        role: newRole,
+      }),
+    });
+
+    await loadMembersFromApi();
+  } catch (requestError) {
+    console.error("Unable to update member role:", requestError);
+
+    setMemberActionError(
+      requestError instanceof Error
+        ? requestError.message
+        : "Unable to update member role."
+    );
+  } finally {
+    setMemberActionLoading(null);
+  }
+}
+
+
+// ==========================================
+// REMOVE WORKSPACE MEMBER
+// ==========================================
+
+async function removeWorkspaceMember(
+  memberId: number,
+  memberName: string
+) {
+  const confirmed = window.confirm(
+    `Are you sure you want to remove ${memberName} from this workspace?`
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  try {
+    setMemberActionLoading(memberId);
+    setMemberActionError("");
+
+    await apiRequest(`/api/workspace/members/${memberId}`, {
+      method: "DELETE",
+    });
+
+    await loadMembersFromApi();
+  } catch (requestError) {
+    console.error("Unable to remove workspace member:", requestError);
+
+    setMemberActionError(
+      requestError instanceof Error
+        ? requestError.message
+        : "Unable to remove workspace member."
+    );
+  } finally {
+    setMemberActionLoading(null);
+  }
+}
+
 
 
 // ==========================================
@@ -2045,9 +2121,7 @@ useEffect(() => {
             <div>
               <h2 className="text-xl font-bold text-slate-900">
                 Workspace Members
-              </h2><p className="text-sm text-red-600">
-  Debug role: {currentUserRole ?? "Not loaded"}
-</p>
+              </h2>
 
 
               <p className="mt-1 text-sm text-slate-500">
@@ -2171,24 +2245,41 @@ useEffect(() => {
               </button>
             </div>
 
-          ) : members.length === 0 ? (
+ ) : members.length === 0 ? (
 
             <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
               No workspace members found.
             </p>
 
           ) : (
+  <>
+    {memberActionError && (
+      <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        {memberActionError}
 
-            <div className="overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setMemberActionError("")}
+          className="ml-3 font-semibold underline"
+        >
+          Dismiss
+        </button>
+      </div>
+    )}
+
+    <div className="overflow-x-auto">
               <table className="w-full min-w-[600px] text-left">
                 <thead>
-                  <tr className="border-b border-slate-200 text-sm text-slate-500">
-                    <th className="px-4 py-3 font-semibold">Name</th>
-                    <th className="px-4 py-3 font-semibold">Email</th>
-                    <th className="px-4 py-3 font-semibold">Role</th>
-                    <th className="px-4 py-3 font-semibold">Joined</th>
-                  </tr>
-                </thead>
+  <tr className="border-b border-slate-200 text-sm text-slate-500">
+    <th className="px-4 py-3 font-semibold">Name</th>
+    <th className="px-4 py-3 font-semibold">Email</th>
+    <th className="px-4 py-3 font-semibold">Role</th>
+    <th className="px-4 py-3 font-semibold">Joined</th>
+    {(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
+      <th className="px-4 py-3 font-semibold">Actions</th>
+    )}
+  </tr>
+</thead>
 
                 <tbody>
                   {members.map((member) => (
@@ -2221,12 +2312,56 @@ useEffect(() => {
                       <td className="px-4 py-4 text-sm text-slate-600">
                         {new Date(member.joinedAt).toLocaleDateString()}
                       </td>
+
+{(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
+  <td className="px-4 py-4">
+    <div className="flex flex-wrap items-center gap-2">
+      {currentUserRole === "OWNER" &&
+        member.role !== "OWNER" &&
+       (
+          <select
+            value={member.role}
+            disabled={memberActionLoading === member.id}
+            onChange={(event) =>
+              updateWorkspaceMemberRole(
+                member.id,
+                event.target.value as "ADMIN" | "MEMBER"
+              )
+            }
+            className="rounded-lg border border-slate-300 px-2 py-2 text-sm disabled:opacity-50"
+            aria-label={`Change role for ${member.name}`}
+          >
+            <option value="MEMBER">Member</option>
+            <option value="ADMIN">Admin</option>
+          </select>
+        )}
+
+      {(currentUserRole === "OWNER" ||
+        (currentUserRole === "ADMIN" && member.role === "MEMBER")) &&
+        member.role !== "OWNER" && (
+          <button
+            type="button"
+            disabled={memberActionLoading === member.id}
+            onClick={() =>
+              removeWorkspaceMember(member.id, member.name)
+            }
+            className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {memberActionLoading === member.id
+              ? "Processing..."
+              : "Remove"}
+          </button>
+        )}
+    </div>
+  </td>
+)}
+
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
-
+                        </div>
+          </>
           )}
 
         </section>
