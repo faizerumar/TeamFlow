@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
+import { getActiveWorkspaceMembership } from "@/lib/workspace";
 
 function formatProject(project: {
   id: number;
@@ -40,14 +41,7 @@ function formatProject(project: {
   };
 }
 
-async function getUserWorkspace(userId: number) {
-  return prisma.workspaceMember.findFirst({
-    where: { userId },
-    select: { workspaceId: true },
-  });
-}
-
-// GET: Retrieve projects belonging to the logged-in user's workspace.
+// GET: Retrieve projects belonging to the active workspace.
 export async function GET() {
   try {
     const session = await auth();
@@ -68,7 +62,9 @@ export async function GET() {
       );
     }
 
-    const membership = await getUserWorkspace(userId);
+    // Get the user's currently selected workspace.
+    const membership =
+      await getActiveWorkspaceMembership(userId);
 
     if (!membership) {
       return NextResponse.json(
@@ -121,7 +117,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const membership = await getUserWorkspace(userId);
+    // Get the user's currently selected workspace.
+    const membership =
+      await getActiveWorkspaceMembership(userId);
 
     if (!membership) {
       return NextResponse.json(
@@ -130,7 +128,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const body: unknown = await request.json();
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid request body." },
+        { status: 400 }
+      );
+    }
 
     if (
       typeof body !== "object" ||

@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
+import { getActiveWorkspaceMembership } from "@/lib/workspace";
 
 type ImportTask = {
   title: string;
@@ -112,6 +113,7 @@ function validateProjects(value: unknown): ImportProject[] | null {
 
 export async function POST(request: Request) {
   try {
+    // 1. Authenticate the user.
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -130,10 +132,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const membership = await prisma.workspaceMember.findFirst({
-      where: { userId },
-      select: { workspaceId: true },
-    });
+    // 2. Resolve the user's currently selected workspace.
+    const membership =
+      await getActiveWorkspaceMembership(userId);
 
     if (!membership) {
       return NextResponse.json(
@@ -142,7 +143,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const body: unknown = await request.json();
+    // 3. Read and validate the backup request.
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid request body." },
+        { status: 400 }
+      );
+    }
 
     if (
       !isObject(body) ||
@@ -155,6 +166,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // 4. Validate the projects and tasks.
     const projects = validateProjects(body.projects);
 
     if (!projects) {
@@ -169,6 +181,7 @@ export async function POST(request: Request) {
       0
     );
 
+    // 5. Import everything inside one database transaction.
     const result = await prisma.$transaction(async (tx) => {
       // Track this backup separately for each workspace.
       const migrationResult = await tx.dataMigration.createMany({
@@ -186,6 +199,8 @@ export async function POST(request: Request) {
         return { alreadyImported: true };
       }
 
+      // Find the current highest project position
+      // inside the active workspace.
       const highestPosition = await tx.project.aggregate({
         where: {
           workspaceId: membership.workspaceId,
@@ -193,6 +208,7 @@ export async function POST(request: Request) {
         _max: { position: true },
       });
 
+      // Create each project and its tasks.
       for (const [projectIndex, project] of projects.entries()) {
         await tx.project.create({
           data: {
@@ -219,6 +235,7 @@ export async function POST(request: Request) {
       return { alreadyImported: false };
     });
 
+    // 6. Return the duplicate-import result.
     if (result.alreadyImported) {
       return NextResponse.json({
         message: "This backup has already been imported.",
@@ -226,6 +243,7 @@ export async function POST(request: Request) {
       });
     }
 
+    // 7. Return the import summary.
     return NextResponse.json({
       message: "Projects and tasks imported successfully.",
       alreadyImported: false,

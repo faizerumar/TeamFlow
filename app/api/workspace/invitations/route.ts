@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
+import { getActiveWorkspaceMembership } from "@/lib/workspace";
 
 // Invitations remain valid for seven days.
 const INVITATION_VALIDITY_DAYS = 7;
@@ -81,21 +82,19 @@ export async function POST(request: Request) {
     }
 
     // 5. Validate the requested role.
-   if (requestedRole !== "ADMIN" && requestedRole !== "MEMBER") {
-  return NextResponse.json(
-    { error: "Only ADMIN and MEMBER invitations are allowed." },
-    { status: 400 }
-  );
-}
+    if (
+      requestedRole !== "ADMIN" &&
+      requestedRole !== "MEMBER"
+    ) {
+      return NextResponse.json(
+        { error: "Only ADMIN and MEMBER invitations are allowed." },
+        { status: 400 }
+      );
+    }
 
-    // 6. Find the inviter's workspace membership.
-    const membership = await prisma.workspaceMember.findFirst({
-      where: { userId },
-      select: {
-        workspaceId: true,
-        role: true,
-      },
-    });
+    // 6. Get the inviter's currently selected workspace.
+    const membership =
+      await getActiveWorkspaceMembership(userId);
 
     if (!membership) {
       return NextResponse.json(
@@ -105,7 +104,10 @@ export async function POST(request: Request) {
     }
 
     // 7. Only OWNER and ADMIN can invite members.
-    if (!["OWNER", "ADMIN"].includes(membership.role)) {
+    if (
+      membership.role !== "OWNER" &&
+      membership.role !== "ADMIN"
+    ) {
       return NextResponse.json(
         { error: "You do not have permission to invite members." },
         { status: 403 }
@@ -123,7 +125,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 9. Prevent inviting someone who is already a workspace member.
+    // 9. Prevent inviting someone already in this workspace.
     const existingMember = await prisma.workspaceMember.findFirst({
       where: {
         workspaceId: membership.workspaceId,
@@ -161,9 +163,15 @@ export async function POST(request: Request) {
       }
 
       // Mark an expired invitation before creating a replacement.
-      await prisma.workspaceInvitation.update({
-        where: { id: existingInvitation.id },
-        data: { status: "EXPIRED" },
+      await prisma.workspaceInvitation.updateMany({
+        where: {
+          id: existingInvitation.id,
+          workspaceId: membership.workspaceId,
+          status: "PENDING",
+        },
+        data: {
+          status: "EXPIRED",
+        },
       });
     }
 
@@ -181,7 +189,7 @@ export async function POST(request: Request) {
         INVITATION_VALIDITY_DAYS * 24 * 60 * 60 * 1000
     );
 
-    // 13. Save the invitation.
+    // 13. Save the invitation in the active workspace.
     const invitation = await prisma.workspaceInvitation.create({
       data: {
         email,
