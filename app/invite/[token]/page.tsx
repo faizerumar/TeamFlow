@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
@@ -13,7 +13,7 @@ type Invitation = {
   expiresAt: string;
 };
 
-export default function InvitationPage() {
+function InvitationPageContent() {
   const params = useParams<{ token: string }>();
   const router = useRouter();
 
@@ -145,7 +145,6 @@ export default function InvitationPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12 text-white">
       <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
-
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl font-bold">
             T
@@ -173,11 +172,8 @@ export default function InvitationPage() {
           </div>
         ) : invitation ? (
           <div className="space-y-6">
-
             <div className="rounded-xl border border-slate-700 bg-slate-800/70 p-5">
-              <p className="text-sm text-slate-400">
-                Workspace
-              </p>
+              <p className="text-sm text-slate-400">Workspace</p>
 
               <h2 className="mt-1 text-2xl font-semibold text-white">
                 {invitation.workspace}
@@ -252,7 +248,6 @@ export default function InvitationPage() {
                   : "Already Have an Account? Sign In & Join"}
               </button>
             </div>
-
           </div>
         ) : null}
 
@@ -261,5 +256,21 @@ export default function InvitationPage() {
         </p>
       </div>
     </main>
+  );
+}
+
+export default function InvitationPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-white">
+          <div className="text-center text-slate-400">
+            Loading invitation page...
+          </div>
+        </main>
+      }
+    >
+      <InvitationPageContent />
+    </Suspense>
   );
 }

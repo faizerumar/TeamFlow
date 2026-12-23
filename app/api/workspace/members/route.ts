@@ -1,10 +1,14 @@
 
 import { NextResponse } from "next/server";
+import { connection } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 
 // GET: Retrieve all members of the logged-in user's workspace.
 export async function GET() {
+  // Wait for an incoming request before accessing request-specific data.
+  await connection();
+
   try {
     // 1. Check authentication.
     const session = await auth();
