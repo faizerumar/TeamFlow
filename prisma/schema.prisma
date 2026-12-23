@@ -59,6 +59,7 @@ model Workspace {
   members     WorkspaceMember[]
   projects    Project[]
   invitations WorkspaceInvitation[]
+    dataMigrations DataMigration[]
 
   @@index([createdById])
   @@map("workspaces")
@@ -158,8 +159,12 @@ model Task {
 }
 
 model DataMigration {
-  id        String   @id
-  createdAt DateTime @default(now())
+  id          String
+  workspaceId Int
+  createdAt   DateTime @default(now())
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@id([workspaceId, id])
   @@map("data_migrations")
 }

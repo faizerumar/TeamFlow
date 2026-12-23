@@ -170,11 +170,18 @@ export async function POST(request: Request) {
     );
 
     const result = await prisma.$transaction(async (tx) => {
+      // Track this backup separately for each workspace.
       const migrationResult = await tx.dataMigration.createMany({
-        data: [{ id: body.migrationId as string }],
+        data: [
+          {
+            id: body.migrationId as string,
+            workspaceId: membership.workspaceId,
+          },
+        ],
         skipDuplicates: true,
       });
 
+      // This backup was already imported into this workspace.
       if (migrationResult.count === 0) {
         return { alreadyImported: true };
       }
