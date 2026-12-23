@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
+import { getActiveWorkspaceMembership } from "@/lib/workspace";
 
 type RouteContext = {
   params: Promise<{
@@ -33,18 +34,15 @@ export async function POST(
 
     const userId = Number(session.user.id);
 
-    if (!Number.isInteger(userId) || userId <= 0) {
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
       return NextResponse.json(
         { error: "Invalid user session." },
         { status: 401 }
       );
     }
 
-    // 2. Find the user's workspace membership.
-    const membership = await prisma.workspaceMember.findFirst({
-      where: { userId },
-      select: { workspaceId: true },
-    });
+    // 2. Get the user's active workspace membership.
+    const membership = await getActiveWorkspaceMembership(userId);
 
     if (!membership) {
       return NextResponse.json(
@@ -57,7 +55,7 @@ export async function POST(
     const { projectId } = await params;
     const id = Number(projectId);
 
-    if (!Number.isInteger(id) || id <= 0) {
+    if (!Number.isSafeInteger(id) || id <= 0) {
       return NextResponse.json(
         { error: "Invalid project ID." },
         { status: 400 }
@@ -120,7 +118,7 @@ export async function POST(
       );
     }
 
-    // 5. Confirm that this project belongs to the user's workspace.
+    // 5. Confirm that this project belongs to the active workspace.
     const project = await prisma.project.findFirst({
       where: {
         id,
