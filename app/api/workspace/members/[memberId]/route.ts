@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 import { WorkspaceRole } from "@/app/generated/prisma/client";
+import { getActiveWorkspaceMembership } from "@/lib/workspace";
 
 type RouteContext = {
   params: Promise<{
@@ -79,16 +80,9 @@ export async function PATCH(
 
     const newRole = body.role as WorkspaceRole;
 
+    // 1. Get the user's currently selected workspace.
     const currentMembership =
-      await prisma.workspaceMember.findFirst({
-        where: {
-          userId: currentUserId,
-        },
-        select: {
-          workspaceId: true,
-          role: true,
-        },
-      });
+      await getActiveWorkspaceMembership(currentUserId);
 
     if (!currentMembership) {
       return NextResponse.json(
@@ -97,6 +91,7 @@ export async function PATCH(
       );
     }
 
+    // 2. Only OWNER and ADMIN can manage members.
     if (
       currentMembership.role !== "OWNER" &&
       currentMembership.role !== "ADMIN"
@@ -107,6 +102,7 @@ export async function PATCH(
       );
     }
 
+    // 3. Find the target inside the active workspace.
     const targetMembership =
       await prisma.workspaceMember.findFirst({
         where: {
@@ -122,6 +118,7 @@ export async function PATCH(
       );
     }
 
+    // 4. Prevent users from changing their own roles.
     if (targetMembership.userId === currentUserId) {
       return NextResponse.json(
         { error: "You cannot change your own role." },
@@ -129,6 +126,7 @@ export async function PATCH(
       );
     }
 
+    // 5. Protect the workspace OWNER.
     if (targetMembership.role === "OWNER") {
       return NextResponse.json(
         { error: "The workspace owner's role cannot be changed." },
@@ -136,6 +134,7 @@ export async function PATCH(
       );
     }
 
+    // 6. ADMIN can only manage MEMBER accounts.
     if (
       currentMembership.role === "ADMIN" &&
       targetMembership.role !== "MEMBER"
@@ -146,6 +145,7 @@ export async function PATCH(
       );
     }
 
+    // 7. ADMIN cannot promote members to ADMIN.
     if (
       currentMembership.role === "ADMIN" &&
       newRole === "ADMIN"
@@ -156,15 +156,45 @@ export async function PATCH(
       );
     }
 
-    const updatedMembership =
-      await prisma.workspaceMember.update({
+    // 8. Update only a membership belonging to the active workspace.
+    const updateResult =
+      await prisma.workspaceMember.updateMany({
         where: {
           id: targetMembership.id,
+          workspaceId: currentMembership.workspaceId,
+          role: targetMembership.role,
         },
         data: {
           role: newRole,
         },
       });
+
+    if (updateResult.count === 0) {
+      return NextResponse.json(
+        { error: "Workspace member could not be updated. Please try again." },
+        { status: 409 }
+      );
+    }
+
+    const updatedMembership =
+      await prisma.workspaceMember.findFirst({
+        where: {
+          id: targetMembership.id,
+          workspaceId: currentMembership.workspaceId,
+        },
+        select: {
+          id: true,
+          userId: true,
+          role: true,
+        },
+      });
+
+    if (!updatedMembership) {
+      return NextResponse.json(
+        { error: "Updated workspace member could not be found." },
+        { status: 404 }
+      );
+    }
 
     return NextResponse.json({
       message: "Workspace member role updated successfully.",
@@ -184,7 +214,7 @@ export async function PATCH(
   }
 }
 
-// DELETE: Remove a member from the workspace.
+// DELETE: Remove a member from the active workspace.
 export async function DELETE(
   request: Request,
   context: RouteContext
@@ -228,17 +258,9 @@ export async function DELETE(
       );
     }
 
-    // 3. Find the current user's workspace membership.
+    // 3. Get the user's currently selected workspace.
     const currentMembership =
-      await prisma.workspaceMember.findFirst({
-        where: {
-          userId: currentUserId,
-        },
-        select: {
-          workspaceId: true,
-          role: true,
-        },
-      });
+      await getActiveWorkspaceMembership(currentUserId);
 
     if (!currentMembership) {
       return NextResponse.json(
@@ -258,7 +280,7 @@ export async function DELETE(
       );
     }
 
-    // 5. Find the target in the same workspace.
+    // 5. Find the target in the active workspace.
     const targetMembership =
       await prisma.workspaceMember.findFirst({
         where: {
@@ -301,12 +323,22 @@ export async function DELETE(
       );
     }
 
-    // 9. Delete only the workspace membership.
-    await prisma.workspaceMember.delete({
-      where: {
-        id: targetMembership.id,
-      },
-    });
+    // 9. Delete only the target membership in the active workspace.
+    const deleteResult =
+      await prisma.workspaceMember.deleteMany({
+        where: {
+          id: targetMembership.id,
+          workspaceId: currentMembership.workspaceId,
+          role: targetMembership.role,
+        },
+      });
+
+    if (deleteResult.count === 0) {
+      return NextResponse.json(
+        { error: "Workspace member could not be removed. Please try again." },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       message: "Member removed from the workspace successfully.",
