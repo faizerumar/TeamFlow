@@ -1,7 +1,7 @@
 
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
@@ -12,6 +12,22 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [callbackUrl, setCallbackUrl] = useState("/lesson2");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedUrl = params.get("callbackUrl");
+
+    // Allow only safe, same-site paths.
+    if (
+      requestedUrl &&
+      requestedUrl.startsWith("/") &&
+      !requestedUrl.startsWith("//") &&
+      !requestedUrl.includes("\\")
+    ) {
+      setCallbackUrl(requestedUrl);
+    }
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,7 +48,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.replace("/lesson2");
+      router.replace(callbackUrl);
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");

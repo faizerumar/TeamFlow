@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 
 export default function RegisterPage() {
@@ -10,9 +10,20 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
+  const [inviteToken, setInviteToken] = useState("");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("inviteToken");
+
+    if (token) {
+      setInviteToken(token.trim().toLowerCase());
+    }
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,6 +41,14 @@ export default function RegisterPage() {
       return;
     }
 
+    if (
+      inviteToken &&
+      !/^[a-f0-9]{64}$/.test(inviteToken)
+    ) {
+      setError("The invitation link is invalid.");
+      return;
+    }
+
     try {
       setLoading(true);
 
@@ -42,6 +61,7 @@ export default function RegisterPage() {
           name,
           email,
           password,
+          ...(inviteToken ? { inviteToken } : {}),
         }),
       });
 
@@ -82,19 +102,22 @@ export default function RegisterPage() {
 
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold tracking-tight">
-            Create your account
+            {inviteToken ? "Join a Workspace" : "Create your account"}
           </h1>
 
           <p className="mt-2 text-sm text-slate-400">
-            Get started with your TeamFlow workspace.
+            {inviteToken
+              ? "Create your account to join the invited TeamFlow workspace."
+              : "Get started with your TeamFlow workspace."}
           </p>
         </div>
 
         {success ? (
           <div className="space-y-5">
             <div className="rounded-lg border border-green-700 bg-green-950/40 p-4 text-sm text-green-300">
-              Account and workspace created successfully!
-              You can now sign in.
+              {inviteToken
+                ? "Your account has been created and you have successfully joined the invited workspace. You can now sign in."
+                : "Account and workspace created successfully! You can now sign in."}
             </div>
 
             <Link
@@ -106,6 +129,13 @@ export default function RegisterPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
+
+            {inviteToken && (
+              <div className="rounded-lg border border-blue-800 bg-blue-950/40 p-3 text-sm text-blue-300">
+                You are registering through a workspace invitation.
+                Make sure you use the email address the invitation was sent to.
+              </div>
+            )}
 
             <div>
               <label htmlFor="name" className="mb-2 block text-sm font-medium text-slate-300">
@@ -187,7 +217,11 @@ export default function RegisterPage() {
               disabled={loading}
               className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {loading ? "Creating Account..." : "Create Account"}
+              {loading
+                ? "Creating Account..."
+                : inviteToken
+                  ? "Create Account & Join Workspace"
+                  : "Create Account"}
             </button>
 
           </form>
