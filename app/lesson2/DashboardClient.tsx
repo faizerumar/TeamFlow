@@ -1838,7 +1838,7 @@ if (!cancelled) {
     </h1>
 
     <p className="mt-2 text-slate-500">
-      Manage your projects and monitor your team's progress.
+     Manage your projects and monitor your team&apos;s progress.
     </p>
 
     {/* ACTIVE WORKSPACE SELECTOR */}

@@ -20,7 +20,7 @@ function InvitationPageContent() {
   const token = params.token;
 
   const [invitation, setInvitation] = useState<Invitation | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(token));
   const [accepting, setAccepting] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -28,6 +28,8 @@ function InvitationPageContent() {
   const invitationPath = `/invite/${encodeURIComponent(token)}`;
   const registerUrl = `/register?inviteToken=${encodeURIComponent(token)}`;
   const loginUrl = `/login?callbackUrl=${encodeURIComponent(invitationPath)}`;
+
+  const displayError = error || (!token ? "Invalid invitation link." : "");
 
   useEffect(() => {
     let cancelled = false;
@@ -85,9 +87,6 @@ function InvitationPageContent() {
 
     if (token) {
       loadInvitation();
-    } else {
-      setError("Invalid invitation link.");
-      setLoading(false);
     }
 
     return () => {
@@ -155,7 +154,7 @@ function InvitationPageContent() {
           </h1>
 
           <p className="mt-2 text-sm text-slate-400">
-            You've been invited to collaborate on TeamFlow.
+            You&apos;ve been invited to collaborate on TeamFlow.
           </p>
         </div>
 
@@ -163,12 +162,12 @@ function InvitationPageContent() {
           <div className="py-8 text-center text-slate-400">
             Checking your invitation...
           </div>
-        ) : error && !invitation ? (
+        ) : displayError && !invitation ? (
           <div
             role="alert"
             className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300"
           >
-            {error}
+            {displayError}
           </div>
         ) : invitation ? (
           <div className="space-y-6">

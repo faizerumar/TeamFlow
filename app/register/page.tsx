@@ -1,29 +1,25 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
-export default function RegisterPage() {
+function RegisterPageContent() {
+  const searchParams = useSearchParams();
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  const [inviteToken, setInviteToken] = useState("");
+  const inviteToken = (
+    searchParams.get("inviteToken") || ""
+  ).trim().toLowerCase();
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get("inviteToken");
-
-    if (token) {
-      setInviteToken(token.trim().toLowerCase());
-    }
-  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,10 +37,7 @@ export default function RegisterPage() {
       return;
     }
 
-    if (
-      inviteToken &&
-      !/^[a-f0-9]{64}$/.test(inviteToken)
-    ) {
+    if (inviteToken && !/^[a-f0-9]{64}$/.test(inviteToken)) {
       setError("The invitation link is invalid.");
       return;
     }
@@ -84,7 +77,6 @@ export default function RegisterPage() {
       setEmail("");
       setPassword("");
       setConfirmPassword("");
-
     } catch (err) {
       setError(
         err instanceof Error
@@ -99,7 +91,6 @@ export default function RegisterPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12 text-white">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
-
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold tracking-tight">
             {inviteToken ? "Join a Workspace" : "Create your account"}
@@ -129,7 +120,6 @@ export default function RegisterPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
-
             {inviteToken && (
               <div className="rounded-lg border border-blue-800 bg-blue-950/40 p-3 text-sm text-blue-300">
                 You are registering through a workspace invitation.
@@ -138,7 +128,10 @@ export default function RegisterPage() {
             )}
 
             <div>
-              <label htmlFor="name" className="mb-2 block text-sm font-medium text-slate-300">
+              <label
+                htmlFor="name"
+                className="mb-2 block text-sm font-medium text-slate-300"
+              >
                 Full Name
               </label>
 
@@ -156,7 +149,10 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-300">
+              <label
+                htmlFor="email"
+                className="mb-2 block text-sm font-medium text-slate-300"
+              >
                 Email Address
               </label>
 
@@ -173,7 +169,10 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-300">
+              <label
+                htmlFor="password"
+                className="mb-2 block text-sm font-medium text-slate-300"
+              >
                 Password
               </label>
 
@@ -191,7 +190,10 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="confirmPassword" className="mb-2 block text-sm font-medium text-slate-300">
+              <label
+                htmlFor="confirmPassword"
+                className="mb-2 block text-sm font-medium text-slate-300"
+              >
                 Confirm Password
               </label>
 
@@ -223,7 +225,6 @@ export default function RegisterPage() {
                   ? "Create Account & Join Workspace"
                   : "Create Account"}
             </button>
-
           </form>
         )}
 
@@ -238,8 +239,21 @@ export default function RegisterPage() {
             </Link>
           </p>
         )}
-
       </div>
     </main>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12 text-white">
+          <p className="text-sm text-slate-400">Loading registration page...</p>
+        </main>
+      }
+    >
+      <RegisterPageContent />
+    </Suspense>
   );
 }

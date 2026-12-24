@@ -1,33 +1,29 @@
 
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [callbackUrl, setCallbackUrl] = useState("/lesson2");
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const requestedUrl = params.get("callbackUrl");
+  const requestedUrl = searchParams.get("callbackUrl");
 
-    // Allow only safe, same-site paths.
-    if (
-      requestedUrl &&
-      requestedUrl.startsWith("/") &&
-      !requestedUrl.startsWith("//") &&
-      !requestedUrl.includes("\\")
-    ) {
-      setCallbackUrl(requestedUrl);
-    }
-  }, []);
+  // Allow only safe, same-site paths.
+  const callbackUrl =
+    requestedUrl &&
+    requestedUrl.startsWith("/") &&
+    !requestedUrl.startsWith("//") &&
+    !requestedUrl.includes("\\")
+      ? requestedUrl
+      : "/lesson2";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -143,5 +139,19 @@ export default function LoginPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-10">
+          <p className="text-sm text-slate-400">Loading login page...</p>
+        </main>
+      }
+    >
+      <LoginPageContent />
+    </Suspense>
   );
 }
