@@ -35,6 +35,14 @@ type WorkspaceMember = {
   joinedAt: string;
 };
 
+type WorkspaceOption = {
+  id: number;
+  name: string;
+  role: "OWNER" | "ADMIN" | "MEMBER";
+  joinedAt: string;
+  isActive: boolean;
+};
+
 type ProjectStatus = "Pending" | "In Progress" | "Completed";
 type TaskSortOption = "Default" | "Priority" | "Due Date" | "Status";
 
@@ -920,6 +928,13 @@ export default function LessonTwoPage() {
   const [projects, setProjects] =
     useState<Project[]>(initialProjects);
 
+    // ACTIVE WORKSPACE STATE
+const [workspaces, setWorkspaces] = useState<WorkspaceOption[]>([]);
+const [activeWorkspaceId, setActiveWorkspaceId] = useState<number | null>(null);
+const [workspaceLoading, setWorkspaceLoading] = useState(true);
+const [workspaceSwitching, setWorkspaceSwitching] = useState(false);
+const [workspaceError, setWorkspaceError] = useState("");
+
     // WORKSPACE MEMBERS STATE
 const [members, setMembers] = useState<WorkspaceMember[]>([]);
 const [currentUserRole, setCurrentUserRole] = useState<
@@ -987,6 +1002,147 @@ const [invitationCopied, setInvitationCopied] = useState(false);
 
     setProjects(migrated);
   }
+
+  // ========================================
+// LOAD USER WORKSPACES
+// ========================================
+
+async function loadWorkspacesFromApi() {
+  try {
+    setWorkspaceLoading(true);
+    setWorkspaceError("");
+
+    const data = await apiRequest("/api/workspace", {
+      method: "GET",
+      cache: "no-store",
+    });
+
+    if (
+      !isRecord(data) ||
+      !Array.isArray(data.workspaces) ||
+      !(
+        data.activeWorkspaceId === null ||
+        typeof data.activeWorkspaceId === "number"
+      )
+    ) {
+      throw new Error("Unexpected workspace response.");
+    }
+
+    const validWorkspaces: WorkspaceOption[] = [];
+
+    for (const workspace of data.workspaces) {
+      if (
+        !isRecord(workspace) ||
+        typeof workspace.id !== "number" ||
+        typeof workspace.name !== "string" ||
+        !["OWNER", "ADMIN", "MEMBER"].includes(
+          String(workspace.role)
+        ) ||
+        typeof workspace.joinedAt !== "string" ||
+        typeof workspace.isActive !== "boolean"
+      ) {
+        throw new Error("Invalid workspace data received from the server.");
+      }
+
+      validWorkspaces.push({
+        id: workspace.id,
+        name: workspace.name,
+        role: workspace.role as "OWNER" | "ADMIN" | "MEMBER",
+        joinedAt: workspace.joinedAt,
+        isActive: workspace.isActive,
+      });
+    }
+
+    setWorkspaces(validWorkspaces);
+    setActiveWorkspaceId(data.activeWorkspaceId);
+  } catch (requestError) {
+    setWorkspaceError(
+      requestError instanceof Error
+        ? requestError.message
+        : "Unable to load your workspaces."
+    );
+
+    throw requestError;
+  } finally {
+    setWorkspaceLoading(false);
+  }
+}
+
+// ========================================
+// SWITCH ACTIVE WORKSPACE
+// ========================================
+
+async function switchWorkspace(workspaceId: number) {
+  if (
+    workspaceSwitching ||
+    workspaceId === activeWorkspaceId
+  ) {
+    return;
+  }
+
+  try {
+    setWorkspaceSwitching(true);
+    setWorkspaceError("");
+
+    // Ask the backend to change the active workspace.
+    const data = await apiRequest("/api/workspace", {
+      method: "POST",
+      body: JSON.stringify({ workspaceId }),
+    });
+
+    if (
+      !isRecord(data) ||
+      typeof data.activeWorkspaceId !== "number" ||
+      data.activeWorkspaceId !== workspaceId ||
+      typeof data.activeWorkspaceName !== "string"
+    ) {
+      throw new Error("The server returned an unexpected workspace response.");
+    }
+
+    // Clear the previous workspace's data immediately.
+    setProjects([]);
+    setMembers([]);
+    setCurrentUserRole(null);
+
+    // Update the selected workspace.
+    setActiveWorkspaceId(data.activeWorkspaceId);
+
+    // Refresh all workspace-specific information.
+    await Promise.all([
+      loadProjectsFromApi(),
+      loadMembersFromApi(),
+      loadWorkspacesFromApi(),
+    ]);
+
+    setNotification(
+      `Switched to ${data.activeWorkspaceName}.`
+    );
+  } catch (requestError) {
+    console.error("Unable to switch workspace:", requestError);
+
+    setWorkspaceError(
+      requestError instanceof Error
+        ? requestError.message
+        : "Unable to switch workspace."
+    );
+
+    // Try to restore the current workspace's data.
+    try {
+      await Promise.all([
+        loadProjectsFromApi(),
+        loadMembersFromApi(),
+        loadWorkspacesFromApi(),
+      ]);
+    } catch (reloadError) {
+      console.error(
+        "Unable to reload workspace data:",
+        reloadError
+      );
+    }
+  } finally {
+    setWorkspaceSwitching(false);
+  }
+}
 
 // ========================================
 // LOAD WORKSPACE MEMBERS
@@ -1195,55 +1351,47 @@ async function copyInvitationLink() {
   }
 }
 
-useEffect(() => {
-  loadMembersFromApi();
-}, []);
+
 
   useEffect(() => {
     let cancelled = false;
 
     async function initializeDashboard() {
       try {
-        const data = await apiRequest("/api/projects", {
-          method: "GET",
-          cache: "no-store",
-        });
+        // Load the user's workspaces first.
+        await loadWorkspacesFromApi();
 
-        const migrated = migrateProjects(data);
+        if (cancelled) return;
 
-        if (migrated === null) {
-          throw new Error("The server returned project data in an unexpected format.");
-        }
+        // Load projects and members after workspace resolution.
+await Promise.all([
+  loadProjectsFromApi(),
+  loadMembersFromApi(),
+]);
 
-        if (!cancelled) {
-          setProjects(migrated);
-          setApiError("");
-        }
+if (!cancelled) {
+  setApiError("");
+}
       } catch (requestError) {
-        console.error("Unable to load projects from the database:", requestError);
+        console.error(
+          "Unable to initialize the dashboard:",
+          requestError
+        );
 
         if (!cancelled) {
-          // Local storage is retained only as an emergency display fallback.
-          // PostgreSQL remains the source of truth when the API is available.
-          try {
-            const savedProjects = localStorage.getItem("teamflow-projects");
-            const migrated = savedProjects
-              ? migrateProjects(JSON.parse(savedProjects))
-              : null;
-
-            setProjects(migrated ?? []);
-          } catch {
-            setProjects([]);
-          }
+          // Never show another workspace's local project data.
+          setProjects([]);
 
           setApiError(
             requestError instanceof Error
-              ? `Database connection failed: ${requestError.message}. Showing the local backup, if available. Changes may not sync.`
-              : "Database connection failed. Showing the local backup, if available."
+              ? `Unable to load workspace data: ${requestError.message}`
+              : "Unable to load workspace data."
           );
         }
       } finally {
-        if (!cancelled) setIsLoaded(true);
+        if (!cancelled) {
+          setIsLoaded(true);
+        }
       }
     }
 
@@ -1252,21 +1400,9 @@ useEffect(() => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, []);  
 
-  // ========================================
-  // 10. SAVE A LOCAL BACKUP
-  // ========================================
 
-  useEffect(() => {
-    if (!isLoaded) return;
-
-    try {
-      localStorage.setItem("teamflow-projects", JSON.stringify(projects));
-    } catch (storageError) {
-      console.error("Unable to save the local project backup:", storageError);
-    }
-  }, [projects, isLoaded]);
 
   // ========================================
   // 11. DASHBOARD STATISTICS
@@ -1694,9 +1830,9 @@ useEffect(() => {
 
       <div className="mx-auto w-full max-w-6xl min-w-0">
 
-       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+       <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
 
-  <div>
+  <div className="min-w-0 flex-1">
     <h1 className="text-3xl font-bold text-slate-900">
       TeamFlow Dashboard
     </h1>
@@ -1704,6 +1840,76 @@ useEffect(() => {
     <p className="mt-2 text-slate-500">
       Manage your projects and monitor your team's progress.
     </p>
+
+    {/* ACTIVE WORKSPACE SELECTOR */}
+    <div className="mt-5 max-w-md rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+
+      <label
+        htmlFor="activeWorkspace"
+        className="mb-2 block text-sm font-semibold text-slate-700"
+      >
+        Active Workspace
+      </label>
+
+      <select
+        id="activeWorkspace"
+        value={activeWorkspaceId ?? ""}
+        onChange={(event) => {
+          const selectedWorkspaceId = Number(event.target.value);
+
+          if (
+            Number.isSafeInteger(selectedWorkspaceId) &&
+            selectedWorkspaceId > 0
+          ) {
+            void switchWorkspace(selectedWorkspaceId);
+          }
+        }}
+        disabled={
+          workspaceLoading ||
+          workspaceSwitching ||
+          workspaces.length === 0
+        }
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+      >
+        {workspaceLoading ? (
+          <option value="">Loading workspaces...</option>
+        ) : workspaces.length === 0 ? (
+          <option value="">No workspaces available</option>
+        ) : (
+          workspaces.map((workspace) => (
+            <option key={workspace.id} value={workspace.id}>
+              {workspace.name} ({workspace.role})
+            </option>
+          ))
+        )}
+      </select>
+
+      <div className="mt-2 flex items-center justify-between gap-2">
+
+        <p className="text-xs text-slate-500">
+          {workspaces.find(
+            (workspace) => workspace.id === activeWorkspaceId
+          )?.role ?? "Workspace member"}
+        </p>
+
+
+
+
+        {workspaceSwitching && (
+          <span className="text-xs font-medium text-indigo-600">
+            Switching workspace...
+          </span>
+        )}
+
+      </div>
+
+      {workspaceError && (
+        <p className="mt-2 text-sm text-red-600">
+          {workspaceError}
+        </p>
+      )}
+
+    </div>
   </div>
 
   <button
