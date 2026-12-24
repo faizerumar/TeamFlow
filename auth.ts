@@ -7,6 +7,8 @@ import prisma from "@/lib/prisma";
 import { getActiveWorkspaceMembership } from "@/lib/workspace";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
+  
   session: { strategy: "jwt" },
 
   pages: {
