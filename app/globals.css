@@ -35,38 +35,39 @@
   --card-shadow: 0 2px 10px rgba(45, 20, 30, 0.045);
 }
 
+
 /* ========================================
-   DARK THEME
+   DARK THEME - CHARCOAL & ROYAL MAROON
 ======================================== */
 
 .dark {
   color-scheme: dark;
 
-  --background: #111827;
-  --foreground: #f3f4f6;
+  --background: #111111;
+  --foreground: #f5f5f5;
 
-  --surface: #1f2937;
-  --surface-secondary: #273344;
+  --surface: #1c1c1c;
+  --surface-secondary: #242424;
 
-  --border: #374151;
-  --muted: #a1a1aa;
-  --muted-background: #303b4b;
+  --border: #383838;
+  --muted: #a3a3a3;
+  --muted-background: #303030;
 
-  --primary: #a34b6b;
-  --primary-hover: #bd6484;
-  --primary-soft: #422536;
-  --primary-muted: #d18aa3;
+  --primary: #8f3657;
+  --primary-hover: #a8496b;
+  --primary-soft: #38212a;
+  --primary-muted: #c17a95;
 
   --success: #4ade80;
-  --success-soft: #173b2a;
+  --success-soft: #183326;
 
   --danger: #f87171;
-  --danger-soft: #452326;
+  --danger-soft: #3b2020;
 
   --warning: #fbbf24;
-  --warning-soft: #45351c;
+  --warning-soft: #3b301b;
 
-  --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+  --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
 
 /* ========================================
@@ -114,6 +115,33 @@ select,
 textarea {
   color-scheme: inherit;
 }
+
+
+/* ========================================
+   THEMED DROPDOWN OPTIONS
+======================================== */
+
+.dark select {
+  color-scheme: dark;
+  background-color: var(--surface);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+.dark select option {
+  background-color: #242424;
+  color: #f5f5f5;
+}
+
+.dark select option:checked {
+  background-color: #641b35;
+  color: #ffffff;
+}
+
+.dark select:focus {
+  outline-color: #a65d76;
+}
+
 
 input::placeholder,
 textarea::placeholder {
@@ -202,7 +230,7 @@ button:disabled {
 }
 
 .dark .teamflow-dashboard .bg-blue-50 {
-  background-color: #293448;
+  background-color: #302329;
 }
 
 .dark .teamflow-dashboard .bg-green-50 {
