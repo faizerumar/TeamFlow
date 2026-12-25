@@ -474,145 +474,189 @@ function ProjectCard({
   }
 
   return (
-    <div className="min-w-0 rounded-xl border border-slate-100 p-3 sm:p-5">
+    <>
+      {/* PROJECT CARD */}
 
-      {/* PROJECT HEADER */}
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm transition-all duration-200 hover:shadow-md sm:p-5">
 
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        {/* PROJECT HEADER */}
 
-        <div className="min-w-0 flex-1">
+        <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 
-          {isEditingProject ? (
-            <form onSubmit={handleEditProject} className="space-y-2">
+          <div className="min-w-0 flex-1">
 
-              <input
-                type="text"
-                value={editingProjectName}
-                onChange={(event) => {
-                  setEditingProjectName(event.target.value);
-                  setProjectError("");
-                }}
-                maxLength={50}
-                autoFocus
-                aria-label="New project name"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-              />
+            {isEditingProject ? (
+              <form onSubmit={handleEditProject} className="space-y-3">
 
-              {projectError && (
-                <p className="text-xs text-red-600">
-                  {projectError}
+                <input
+                  type="text"
+                  value={editingProjectName}
+                  onChange={(event) => {
+                    setEditingProjectName(event.target.value);
+                    setProjectError("");
+                  }}
+                  maxLength={50}
+                  autoFocus
+                  aria-label="New project name"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] px-3 py-2.5 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
+                />
+
+                {projectError && (
+                  <p className="text-xs text-red-600">
+                    {projectError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]"
+                  >
+                    Save Name
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditingProject(false);
+                      setEditingProjectName(project.name);
+                      setProjectError("");
+                    }}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:bg-[var(--muted-background)]"
+                  >
+                    Cancel
+                  </button>
+
+                </div>
+              </form>
+            ) : (
+              <>
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+
+                  <span className="rounded-lg bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-bold text-[var(--primary)]">
+                    PROJECT
+                  </span>
+
+                  <span className="text-xs text-[var(--muted)]">
+                    ID #{project.id}
+                  </span>
+
+                </div>
+
+                <h3 className="break-words text-lg font-bold tracking-tight text-[var(--foreground)] sm:text-xl">
+                  {project.name}
+                </h3>
+
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  Project workspace and task management
                 </p>
-              )}
+              </>
+            )}
 
-              <div className="flex gap-2">
+          </div>
 
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+
+<span className="rounded-full bg-[var(--primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--primary)]">
+  {status}
+</span>
+            {!isEditingProject && (
+              <>
                 <button
-                  type="submit"
-                  className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                  type="button"
+                  onClick={() => {
+                    setEditingProjectName(project.name);
+                    setIsEditingProject(true);
+                    setProjectError("");
+                  }}
+                  className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
                 >
-                  Save Name
+                  Edit
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsEditingProject(false);
-                    setEditingProjectName(project.name);
-                    setProjectError("");
-                  }}
-                  className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-300"
+                  onClick={handleDeleteProject}
+                  disabled={project.tasks.length > 0}
+                  title={project.tasks.length > 0 ? "Delete all tasks before deleting this project" : "Delete project"}
+                  className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                 >
-                  Cancel
+                  Delete
                 </button>
+              </>
+            )}
 
-              </div>
-            </form>
-          ) : (
-            <>
-              <h3 className="break-words font-semibold text-slate-900">
-                {project.name}
-              </h3>
+          </div>
 
-              <p className="text-sm text-slate-500">
-                {status}
+        </div>
+
+        {/* PROJECT PROGRESS */}
+
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
+
+          <div className="mb-3 flex items-center justify-between gap-3">
+
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Project Progress
               </p>
-            </>
-          )}
+
+              <p className="mt-1 text-sm text-[var(--foreground)]">
+                {completedTasks} of {totalTasks} tasks completed
+              </p>
+            </div>
+
+            <span className="text-2xl font-bold tracking-tight text-[var(--primary)]">
+              {progress}%
+            </span>
+
+          </div>
+
+          <div
+            className="h-2.5 overflow-hidden rounded-full bg-[var(--muted-background)]"
+            role="progressbar"
+            aria-label={`${project.name} completion`}
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full rounded-full bg-[var(--primary)] transition-all duration-500"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+
+          <p className="mt-2 text-right text-xs text-[var(--muted)]">
+            {totalTasks - completedTasks} tasks remaining
+          </p>
 
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-1 sm:gap-2">
-
-          <span className="font-bold text-blue-600">
-            {progress}%
-          </span>
-
-          {!isEditingProject && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingProjectName(project.name);
-                  setIsEditingProject(true);
-                  setProjectError("");
-                }}
-                className="rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
-              >
-                Edit
-              </button>
-
-              <button
-                type="button"
-                onClick={handleDeleteProject}
-                disabled={project.tasks.length > 0}
-                title={project.tasks.length > 0 ? "Delete all tasks before deleting this project" : "Delete project"}
-                className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
-              >
-                Delete
-              </button>
-            </>
-          )}
-
-        </div>
-
-      </div>
-
-      {/* PROGRESS BAR */}
-
-      <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-        <div
-          className="h-full rounded-full bg-blue-600 transition-all"
-          style={{ width: `${progress}%` }}
-        />
-      </div>
-
-      <p className="mt-3 text-sm text-slate-500">
-        {completedTasks} of {totalTasks} tasks completed
-      </p>
-
-      {/* INDIVIDUAL TASKS */}
-
+     
       <div className="mt-5">
 
-        <h4 className="mb-3 text-sm font-semibold text-slate-700">
+        <h4 className="mb-3 text-sm font-semibold text-[var(--foreground)]">
           Project Tasks
         </h4>
 
         <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+
           <div>
             <label
               htmlFor={`priority-filter-${project.id}`}
-              className="mb-1 block text-xs font-medium text-slate-600"
+              className="mb-1 block text-xs font-medium text-[var(--muted)]"
             >
               Filter tasks by priority
             </label>
+
             <select
               id={`priority-filter-${project.id}`}
               value={taskPriorityFilter}
               onChange={(event) =>
                 setTaskPriorityFilter(event.target.value as "All" | TaskPriority)
               }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-muted)]/20"
             >
               <option value="All">All priorities</option>
               <option value="High">High priority</option>
@@ -620,18 +664,20 @@ function ProjectCard({
               <option value="Low">Low priority</option>
             </select>
           </div>
+
           <div>
             <label
               htmlFor={`task-sort-${project.id}`}
-              className="mb-1 block text-xs font-medium text-slate-600"
+              className="mb-1 block text-xs font-medium text-[var(--muted)]"
             >
               Sort tasks
             </label>
+
             <select
               id={`task-sort-${project.id}`}
               value={taskSort}
               onChange={(event) => setTaskSort(event.target.value as TaskSortOption)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-muted)]/20"
             >
               <option value="Default">Default order</option>
               <option value="Priority">Priority</option>
@@ -639,6 +685,7 @@ function ProjectCard({
               <option value="Status">Status</option>
             </select>
           </div>
+
         </div>
 
         {(() => {
@@ -662,185 +709,201 @@ function ProjectCard({
           }
 
           return (
-            <div className="space-y-2">
+            
+            <div className="space-y-3">
               {visibleTasks.length === 0 && (
-            <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">
-              No tasks match this priority filter.
-            </p>
-          )}
+                <p className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-secondary)] p-4 text-sm text-[var(--muted)]">
+                  No tasks match this priority filter.
+                </p>
+              )}
 
               {visibleTasks.map((task) => (
-
-            <div
-              key={task.id}
-              className="rounded-lg bg-slate-50 p-3"
-            >
-
-              {editingTaskId === task.id ? (
-
-                <form
-                  onSubmit={(event) =>
-                    handleEditTask(event, task.id)
-                  }
-                  className="flex flex-col gap-2"
+                <div
+                  key={task.id}
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4 transition-all duration-200 hover:border-[var(--primary-muted)] hover:shadow-sm"
                 >
-                  <input
-                    type="text"
-                    value={editingTaskTitle}
-                    onChange={(event) => {
-                      setEditingTaskTitle(event.target.value);
-                      setTaskError("");
-                    }}
-                    maxLength={100}
-                    autoFocus
-                    aria-label="Edit task title"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                  />
-
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600">
-                        Priority
-                      </label>
-                      <select
-                        value={editingTaskPriority}
-                        onChange={(event) =>
-                          setEditingTaskPriority(event.target.value as TaskPriority)
-                        }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                      >
-                        <option value="Low">Low</option>
-                        <option value="Medium">Medium</option>
-                        <option value="High">High</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600">
-                        Due date
-                      </label>
-                      <input
-                        type="date"
-                        value={editingTaskDueDate}
-                        onChange={(event) =>
-                          setEditingTaskDueDate(event.target.value)
-                        }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2">
-
-                    <button
-                      type="submit"
-                      className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                  {editingTaskId === task.id ? (
+                    <form
+                      onSubmit={(event) => handleEditTask(event, task.id)}
+                      className="space-y-3"
                     >
-                      Save
-                    </button>
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-[var(--foreground)]">
+                          Task title
+                        </label>
+                        <input
+                          type="text"
+                          value={editingTaskTitle}
+                          onChange={(event) => {
+                            setEditingTaskTitle(event.target.value);
+                            setTaskError("");
+                          }}
+                          maxLength={100}
+                          autoFocus
+                          aria-label="Edit task title"
+                          className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
+                        />
+                      </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingTaskId(null);
-                        setEditingTaskTitle("");
-                        setEditingTaskPriority("Medium");
-                        setEditingTaskDueDate("");
-                        setTaskError("");
-                      }}
-                      className="rounded-lg bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-300"
-                    >
-                      Cancel
-                    </button>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
+                            Priority
+                          </label>
+                          <select
+                            value={editingTaskPriority}
+                            onChange={(event) =>
+                              setEditingTaskPriority(event.target.value as TaskPriority)
+                            }
+                            className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--foreground)]"
+                          >
+                            <option value="Low">Low</option>
+                            <option value="Medium">Medium</option>
+                            <option value="High">High</option>
+                          </select>
+                        </div>
 
-                  </div>
-                </form>
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
+                            Due date
+                          </label>
+                          <input
+                            type="date"
+                            value={editingTaskDueDate}
+                            onChange={(event) =>
+                              setEditingTaskDueDate(event.target.value)
+                            }
+                            className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--foreground)]"
+                          />
+                        </div>
+                      </div>
 
-              ) : (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]"
+                        >
+                          Save Changes
+                        </button>
 
-                <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-
-                  <span className="min-w-0 flex-1 break-words text-sm text-slate-700">
-                    {task.title}
-                  </span>
-
-                  <select
-                    value={task.status}
-                    onChange={(event) =>
-                      onChangeTaskStatus(project.id, task.id, event.target.value as TaskStatus)
-                    }
-                    aria-label={`Change status for ${task.title}`}
-                    className="max-w-32 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-blue-500"
-                  >
-                    <option value="To Do">To Do</option>
-                    <option value="In Progress">In Progress</option>
-                    <option value="Done">Done</option>
-                  </select>
-
-                  <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${getTaskStatusClasses(task.status)}`}>
-                    {task.status}
-                  </span>
-
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${getPriorityClasses(task.priority)}`}
-                  >
-                    {task.priority}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingTaskId(task.id);
-                      setEditingTaskTitle(task.title);
-                      setEditingTaskPriority(task.priority);
-                      setEditingTaskDueDate(task.dueDate);
-                      setTaskError("");
-                    }}
-                    aria-label={`Edit ${task.title}`}
-                    title="Edit task"
-                    className="rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-100"
-                  >
-                    Edit
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Are you sure you want to delete "${task.title}"?`
-                        )
-                      ) {
-                        onDeleteTask(project.id, task.id);
-                      }
-                    }}
-                    aria-label={`Delete ${task.title}`}
-                    title="Delete task"
-                    className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
-                  >
-                    Delete
-                  </button>
-
-                </div>
-
-              )}
-
-              {editingTaskId !== task.id && (
-                <div className="mt-2 pl-6 text-xs">
-                  {task.dueDate ? (
-                    <span className={isTaskOverdue(task) ? "font-semibold text-red-600" : "text-slate-500"}>
-                      {isTaskOverdue(task) ? "Overdue · " : "Due · "}
-                      {formatDueDate(task.dueDate)}
-                    </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingTaskId(null);
+                            setEditingTaskTitle("");
+                            setEditingTaskPriority("Medium");
+                            setEditingTaskDueDate("");
+                            setTaskError("");
+                          }}
+                          className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--muted)] transition hover:bg-[var(--muted-background)]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
                   ) : (
-                    <span className="text-slate-400">No due date</span>
+                    <div className="space-y-3">
+                      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-semibold text-[var(--foreground)]">
+                            {task.title}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={task.status}
+                            onChange={(event) =>
+                              onChangeTaskStatus(
+                                project.id,
+                                task.id,
+                                event.target.value as TaskStatus
+                              )
+                            }
+                            aria-label={`Change status for ${task.title}`}
+                            className="max-w-36 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+                          >
+                            <option value="To Do">To Do</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Done">Done</option>
+                          </select>
+
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${getTaskStatusClasses(task.status)}`}
+                          >
+                            {task.status}
+                          </span>
+
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${getPriorityClasses(task.priority)}`}
+                          >
+                            {task.priority}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                        <div className="text-xs">
+                          {task.dueDate ? (
+                            <span
+                              className={
+                                isTaskOverdue(task)
+                                  ? "font-semibold text-red-600"
+                                  : "text-[var(--muted)]"
+                              }
+                            >
+                              {isTaskOverdue(task) ? "Overdue - " : "Due - "}
+                              {formatDueDate(task.dueDate)}
+                            </span>
+                          ) : (
+                            <span className="text-[var(--muted)]">
+                              No due date
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingTaskId(task.id);
+                              setEditingTaskTitle(task.title);
+                              setEditingTaskPriority(task.priority);
+                              setEditingTaskDueDate(task.dueDate);
+                              setTaskError("");
+                            }}
+                            aria-label={`Edit ${task.title}`}
+                            title="Edit task"
+                            className="rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary-soft)]"
+                          >
+                            Edit
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Are you sure you want to delete "${task.title}"?`
+                                )
+                              ) {
+                                onDeleteTask(project.id, task.id);
+                              }
+                            }}
+                            aria-label={`Delete ${task.title}`}
+                            title="Delete task"
+                            className="rounded-lg px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:hover:bg-red-950/30"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   )}
                 </div>
-              )}
-
-            </div>
-
               ))}
             </div>
+
           );
         })()}
 
@@ -852,70 +915,98 @@ function ProjectCard({
           </p>
         )}
 
+        
         {/* ADD TASK FORM */}
 
         <form
           onSubmit={handleAddTask}
-          className="mt-4 grid gap-2 sm:grid-cols-2"
+          className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4"
         >
+          <div className="mb-3">
+            <h4 className="text-sm font-bold text-[var(--foreground)]">
+              Add a New Task
+            </h4>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              Create a task and set its priority and due date.
+            </p>
+          </div>
 
-          <input
-            type="text"
-            value={newTaskTitle}
-            onChange={(event) => {
-              setNewTaskTitle(event.target.value);
-              setTaskError("");
-            }}
-            placeholder="Enter a new task"
-            maxLength={100}
-            aria-label="New task title"
-            className="min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 sm:col-span-2"
-          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
+                Task title
+              </label>
+              <input
+                type="text"
+                value={newTaskTitle}
+                onChange={(event) => {
+                  setNewTaskTitle(event.target.value);
+                  setTaskError("");
+                }}
+                placeholder="Enter a new task"
+                maxLength={100}
+                aria-label="New task title"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
+              />
+            </div>
 
-          <select
-            value={newTaskPriority}
-            onChange={(event) =>
-              setNewTaskPriority(event.target.value as TaskPriority)
-            }
-            aria-label="New task priority"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
-          >
-            <option value="Low">Low priority</option>
-            <option value="Medium">Medium priority</option>
-            <option value="High">High priority</option>
-          </select>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
+                Priority
+              </label>
+              <select
+                value={newTaskPriority}
+                onChange={(event) =>
+                  setNewTaskPriority(event.target.value as TaskPriority)
+                }
+                aria-label="New task priority"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+              >
+                <option value="Low">Low priority</option>
+                <option value="Medium">Medium priority</option>
+                <option value="High">High priority</option>
+              </select>
+            </div>
 
-          <input
-            type="date"
-            value={newTaskDueDate}
-            onChange={(event) => setNewTaskDueDate(event.target.value)}
-            aria-label="New task due date"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
-          />
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--muted)]">
+                Due date
+              </label>
+              <input
+                type="date"
+                value={newTaskDueDate}
+                onChange={(event) => setNewTaskDueDate(event.target.value)}
+                aria-label="New task due date"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--foreground)] outline-none focus:border-[var(--primary)]"
+              />
+            </div>
 
-          <button
-            type="submit"
-            className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 sm:col-span-2"
-          >
-            + Add Task
-          </button>
-
+            <div className="sm:col-span-2">
+              <button
+                type="submit"
+                className="w-full rounded-lg bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--primary-hover)]"
+              >
+                + Add Task
+              </button>
+            </div>
+          </div>
         </form>
 
       </div>
 
-      {/* COMPLETE ONE TASK */}
+{/* COMPLETE ONE TASK */}
 
-      <button
-        type="button"
-        onClick={() => onCompleteTask(project.id)}
-        disabled={completedTasks >= totalTasks}
-        className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-      >
-        Complete One Task
-      </button>
+<button
+  type="button"
+  onClick={() => onCompleteTask(project.id)}
+  disabled={completedTasks >= totalTasks}
+  className="mt-4 w-full rounded-lg border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2.5 text-sm font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border)] disabled:bg-[var(--muted-background)] disabled:text-[var(--muted)] sm:w-auto"
+>
+  Complete One Task
+</button>
 
-    </div>
+       </div>
+    </>
   );
 }
 
@@ -1997,18 +2088,21 @@ if (!cancelled) {
 
           <>
 
-            {notification && (
+                       {notification && (
               <div
                 role="status"
                 aria-live="polite"
-                className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm font-medium text-green-700 shadow-sm"
+                className="mb-5 rounded-xl border border-green-200 bg-[var(--success-soft)] p-4 text-sm font-medium text-[var(--success)] shadow-sm"
               >
                 {notification}
               </div>
             )}
 
             {apiError && (
-              <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+              <div
+                className="mb-5 rounded-xl border border-red-200 bg-[var(--danger-soft)] p-4 text-sm text-[var(--danger)] shadow-sm"
+                role="alert"
+              >
                 {apiError}
               </div>
             )}
@@ -2583,45 +2677,65 @@ if (!cancelled) {
 
         <section className="mt-8 rounded-xl bg-white p-4 shadow-sm sm:p-6">
 
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900">
-                Workspace Members
-              </h2>
+         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h2 className="text-xl font-bold text-[var(--foreground)]">
+      Workspace Members
+    </h2>
 
+    <p className="mt-1 text-sm text-[var(--muted)]">
+      People who belong to your TeamFlow workspace.
+    </p>
+  </div>
 
-              <p className="mt-1 text-sm text-slate-500">
-                People who belong to your TeamFlow workspace.
-              </p>
+  <span className="rounded-full bg-[var(--primary-soft)] px-3 py-1 text-sm font-semibold text-[var(--primary)]">
+    {members.length} {members.length === 1 ? "Member" : "Members"}
+  </span>
+</div>
+         {/* INVITE WORKSPACE MEMBER */}
+
+        {(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
+          <div className="mb-6 rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4 sm:p-5">
+
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="10" cy="7" r="4" />
+                  <line x1="19" y1="8" x2="19" y2="14" />
+                  <line x1="22" y1="11" x2="16" y2="11" />
+                </svg>
+              </div>
+
+              <div>
+                <h3 className="text-base font-bold text-[var(--foreground)]">
+                  Invite a New Member
+                </h3>
+
+                <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">
+                  Create an invitation link and share it with someone you want
+                  to add to your workspace.
+                </p>
+              </div>
             </div>
 
-            <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">
-              {members.length} {members.length === 1 ? "Member" : "Members"}
-            </span>
-          </div>
-
-  {/* INVITE WORKSPACE MEMBER */}
-
-{(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
-  <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
-
-            <h3 className="text-lg font-semibold text-slate-900">
-              Invite a New Member
-            </h3>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Create an invitation link and share it with someone you want
-              to add to your workspace.
-            </p>
-
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
 
               <input
                 type="email"
                 value={invitationEmail}
                 onChange={(event) => setInvitationEmail(event.target.value)}
                 placeholder="Enter email address"
-                className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:col-span-1"
+                className="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-muted)] sm:col-span-1"
               />
 
               <select
@@ -2629,13 +2743,13 @@ if (!cancelled) {
                 onChange={(event) =>
                   setInvitationRole(event.target.value as "ADMIN" | "MEMBER")
                 }
-                className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-muted)]"
               >
-               <option value="MEMBER">Member</option>
+                <option value="MEMBER">Member</option>
 
-{currentUserRole === "OWNER" && (
-  <option value="ADMIN">Admin</option>
-)}
+                {currentUserRole === "OWNER" && (
+                  <option value="ADMIN">Admin</option>
+                )}
               </select>
 
               <button
@@ -2646,7 +2760,7 @@ if (!cancelled) {
                   !invitationEmail.trim() ||
                   !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invitationEmail.trim())
                 }
-                className="rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg bg-[var(--primary)] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {invitationLoading ? "Creating..." : "Create Invitation"}
               </button>
@@ -2654,31 +2768,48 @@ if (!cancelled) {
             </div>
 
             {invitationError && (
-              <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                 {invitationError}
               </p>
             )}
 
             {invitationLink && (
-              <div className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4">
+              <div className="mt-4 rounded-xl border border-[var(--primary-muted)] bg-[var(--primary-soft)] p-4">
 
-                <p className="text-sm font-semibold text-green-800">
-                  Invitation created successfully!
-                </p>
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--primary)] text-white">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
 
-                <p className="mt-2 break-all text-sm text-slate-700">
+                  <p className="text-sm font-bold text-[var(--primary)]">
+                    Invitation created successfully!
+                  </p>
+                </div>
+
+                <p className="mt-3 break-all rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-sm text-[var(--foreground)]">
                   {invitationLink}
                 </p>
 
                 <button
                   type="button"
                   onClick={copyInvitationLink}
-                  className="mt-3 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800"
+                  className="mt-3 rounded-lg bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--primary-hover)]"
                 >
                   {invitationCopied ? "Copied!" : "Copy Invitation Link"}
                 </button>
 
-                <p className="mt-2 text-xs text-green-800">
+                <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">
                   This invitation link expires after 7 days. Share it only
                   with the intended recipient.
                 </p>
@@ -2686,18 +2817,19 @@ if (!cancelled) {
               </div>
             )}
 
-            </div>
+          </div>
         )}
 
+         
           {membersLoading ? (
 
-            <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-5 text-sm text-[var(--muted)]">
               Loading workspace members...
-            </p>
+            </div>
 
           ) : membersError ? (
 
-            <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4">
               <p className="text-sm text-red-700">
                 {membersError}
               </p>
@@ -2705,129 +2837,139 @@ if (!cancelled) {
               <button
                 type="button"
                 onClick={loadMembersFromApi}
-                className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+                className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
               >
                 Retry
               </button>
             </div>
 
- ) : members.length === 0 ? (
+          ) : members.length === 0 ? (
 
-            <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
-              No workspace members found.
-            </p>
+            <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-secondary)] p-6 text-center">
+              <p className="text-sm font-medium text-[var(--foreground)]">
+                No workspace members found.
+              </p>
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                Invite someone to start collaborating with your team.
+              </p>
+            </div>
 
           ) : (
-  <>
-    {memberActionError && (
-      <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-        {memberActionError}
+            <>
+              {memberActionError && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                  <span>{memberActionError}</span>
 
-        <button
-          type="button"
-          onClick={() => setMemberActionError("")}
-          className="ml-3 font-semibold underline"
-        >
-          Dismiss
-        </button>
-      </div>
-    )}
+                  <button
+                    type="button"
+                    onClick={() => setMemberActionError("")}
+                    className="font-semibold underline"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
 
-    <div className="overflow-x-auto">
-              <table className="w-full min-w-[600px] text-left">
-                <thead>
-  <tr className="border-b border-slate-200 text-sm text-slate-500">
-    <th className="px-4 py-3 font-semibold">Name</th>
-    <th className="px-4 py-3 font-semibold">Email</th>
-    <th className="px-4 py-3 font-semibold">Role</th>
-    <th className="px-4 py-3 font-semibold">Joined</th>
-    {(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
-      <th className="px-4 py-3 font-semibold">Actions</th>
-    )}
-  </tr>
-</thead>
+              <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
+                <table className="w-full min-w-[600px] text-left">
 
-                <tbody>
-                  {members.map((member) => (
-                    <tr
-                      key={member.id}
-                      className="border-b border-slate-100 last:border-0"
-                    >
-                      <td className="px-4 py-4 font-medium text-slate-800">
-                        {member.name}
-                      </td>
+                  <thead className="bg-[var(--surface-secondary)]">
+                    <tr className="border-b border-[var(--border)] text-xs uppercase tracking-wide text-[var(--muted)]">
+                      <th className="px-4 py-4 font-semibold">Name</th>
+                      <th className="px-4 py-4 font-semibold">Email</th>
+                      <th className="px-4 py-4 font-semibold">Role</th>
+                      <th className="px-4 py-4 font-semibold">Joined</th>
 
-                      <td className="px-4 py-4 text-sm text-slate-600">
-                        {member.email}
-                      </td>
-
-                      <td className="px-4 py-4">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                            member.role === "OWNER"
-                              ? "bg-purple-100 text-purple-700"
-                              : member.role === "ADMIN"
-                                ? "bg-blue-100 text-blue-700"
-                                : "bg-slate-100 text-slate-700"
-                          }`}
-                        >
-                          {member.role}
-                        </span>
-                      </td>
-
-                      <td className="px-4 py-4 text-sm text-slate-600">
-                        {new Date(member.joinedAt).toLocaleDateString()}
-                      </td>
-
-{(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
-  <td className="px-4 py-4">
-    <div className="flex flex-wrap items-center gap-2">
-      {currentUserRole === "OWNER" &&
-        member.role !== "OWNER" &&
-       (
-          <select
-            value={member.role}
-            disabled={memberActionLoading === member.id}
-            onChange={(event) =>
-              updateWorkspaceMemberRole(
-                member.id,
-                event.target.value as "ADMIN" | "MEMBER"
-              )
-            }
-            className="rounded-lg border border-slate-300 px-2 py-2 text-sm disabled:opacity-50"
-            aria-label={`Change role for ${member.name}`}
-          >
-            <option value="MEMBER">Member</option>
-            <option value="ADMIN">Admin</option>
-          </select>
-        )}
-
-      {(currentUserRole === "OWNER" ||
-        (currentUserRole === "ADMIN" && member.role === "MEMBER")) &&
-        member.role !== "OWNER" && (
-          <button
-            type="button"
-            disabled={memberActionLoading === member.id}
-            onClick={() =>
-              removeWorkspaceMember(member.id, member.name)
-            }
-            className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {memberActionLoading === member.id
-              ? "Processing..."
-              : "Remove"}
-          </button>
-        )}
-    </div>
-  </td>
-)}
-
+                      {(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
+                        <th className="px-4 py-4 font-semibold">Actions</th>
+                      )}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-                        </div>
-          </>
+                  </thead>
+
+                  <tbody className="divide-y divide-[var(--border)]">
+
+                    {members.map((member) => (
+                      <tr
+                        key={member.id}
+                        className="transition hover:bg-[var(--surface-secondary)]"
+                      >
+                        <td className="px-4 py-4 font-semibold text-[var(--foreground)]">
+                          {member.name}
+                        </td>
+
+                        <td className="px-4 py-4 text-sm text-[var(--muted)]">
+                          {member.email}
+                        </td>
+
+                        <td className="px-4 py-4">
+                          <span
+                            className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${
+                              member.role === "OWNER"
+                                ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                                : member.role === "ADMIN"
+                                  ? "bg-blue-50 text-blue-700"
+                                  : "bg-[var(--surface-secondary)] text-[var(--muted)]"
+                            }`}
+                          >
+                            {member.role}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 text-sm text-[var(--muted)]">
+                          {new Date(member.joinedAt).toLocaleDateString()}
+                        </td>
+
+                        {(currentUserRole === "OWNER" || currentUserRole === "ADMIN") && (
+                          <td className="px-4 py-4">
+                            <div className="flex flex-wrap items-center gap-2">
+
+                              {currentUserRole === "OWNER" &&
+                                member.role !== "OWNER" && (
+                                  <select
+                                    value={member.role}
+                                    disabled={memberActionLoading === member.id}
+                                    onChange={(event) =>
+                                      updateWorkspaceMemberRole(
+                                        member.id,
+                                        event.target.value as "ADMIN" | "MEMBER"
+                                      )
+                                    }
+                                    className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] disabled:opacity-50"
+                                    aria-label={`Change role for ${member.name}`}
+                                  >
+                                    <option value="MEMBER">Member</option>
+                                    <option value="ADMIN">Admin</option>
+                                  </select>
+                                )}
+
+                              {(currentUserRole === "OWNER" ||
+                                (currentUserRole === "ADMIN" && member.role === "MEMBER")) &&
+                                member.role !== "OWNER" && (
+                                  <button
+                                    type="button"
+                                    disabled={memberActionLoading === member.id}
+                                    onClick={() =>
+                                      removeWorkspaceMember(member.id, member.name)
+                                    }
+                                    className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2 text-sm font-semibold text-[var(--danger)] transition hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    {memberActionLoading === member.id
+                                      ? "Processing..."
+                                      : "Remove"}
+                                  </button>
+                                )}
+
+                            </div>
+                          </td>
+                        )}
+
+                      </tr>
+                    ))}
+
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
         </section>
