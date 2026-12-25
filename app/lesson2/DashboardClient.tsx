@@ -2407,128 +2407,173 @@ if (!cancelled) {
 </section>
 
 
-            {/* PROJECT LIST */}
 
-            <section className="rounded-xl bg-white p-4 shadow-sm sm:p-6">
+{/* PROJECT LIST */}
 
-              <h2 className="mb-5 text-xl font-bold">
-                My Projects
-              </h2>
+<section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7">
 
-              {/* SEARCH AND FILTER CONTROLS */}
+  {/* SECTION HEADER */}
 
-              <div className="mb-6 grid gap-3 sm:grid-cols-2">
+  <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 
-                <div>
-                  <label
-                    htmlFor="project-search"
-                    className="mb-1 block text-sm font-medium text-slate-700"
-                  >
-                    Search Projects
-                  </label>
+    <div>
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--primary)] text-lg font-bold text-white">
+          P
+        </div>
 
-                  <input
-                    id="project-search"
-                    type="search"
-                    value={searchTerm}
-                    onChange={(event) =>
-                      setSearchTerm(event.target.value)
-                    }
-                    placeholder="Search by project name..."
-                    className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
-                  />
-                </div>
+        <h2 className="text-xl font-bold text-[var(--foreground)]">
+          My Projects
+        </h2>
+      </div>
 
-                <div>
-                  <label
-                    htmlFor="project-status"
-                    className="mb-1 block text-sm font-medium text-slate-700"
-                  >
-                    Filter by Status
-                  </label>
+      <p className="mt-2 text-sm text-[var(--muted)]">
+        Organize your projects and keep track of your team's work.
+      </p>
+    </div>
 
-                  <select
-                    id="project-status"
-                    value={statusFilter}
-                    onChange={(event) =>
-                      setStatusFilter(event.target.value)
-                    }
-                    className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none focus:border-blue-500"
-                  >
-                    <option value="All">All Projects</option>
-                    <option value="Pending">Pending</option>
-                    <option value="In Progress">In Progress</option>
-                    <option value="Completed">Completed</option>
-                  </select>
-                </div>
+    <span className="w-fit rounded-full bg-[var(--primary-soft)] px-4 py-2 text-sm font-semibold text-[var(--primary-muted)]">
+      {totalProjects} {totalProjects === 1 ? "Project" : "Projects"}
+    </span>
 
-              </div>
+  </div>
 
-              {/* FILTERED PROJECT RESULTS */}
+  {/* SEARCH AND FILTER CONTROLS */}
 
-              {projects.length === 0 ? (
+  <div className="mb-6 grid gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4 sm:grid-cols-2">
 
-                <p className="text-sm text-slate-500">
-                  No projects yet. Create your first project above.
-                </p>
+    <div>
+      <label
+        htmlFor="project-search"
+        className="mb-2 block text-sm font-semibold text-[var(--foreground)]"
+      >
+        Search Projects
+      </label>
 
-              ) : filteredProjects.length === 0 ? (
+      <input
+        id="project-search"
+        type="search"
+        value={searchTerm}
+        onChange={(event) => setSearchTerm(event.target.value)}
+        placeholder="Search by project name..."
+        className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-muted)]/20"
+      />
+    </div>
 
-                <div className="rounded-lg bg-slate-50 p-6 text-center">
+    <div>
+      <label
+        htmlFor="project-status"
+        className="mb-2 block text-sm font-semibold text-[var(--foreground)]"
+      >
+        Filter by Status
+      </label>
 
-                  <p className="font-medium text-slate-700">
-                    No matching projects found.
-                  </p>
+      <select
+        id="project-status"
+        value={statusFilter}
+        onChange={(event) => setStatusFilter(event.target.value)}
+        className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-muted)]/20"
+      >
+        <option value="All">All Projects</option>
+        <option value="Pending">Pending</option>
+        <option value="In Progress">In Progress</option>
+        <option value="Completed">Completed</option>
+      </select>
+    </div>
 
-                  <p className="mt-1 text-sm text-slate-500">
-                    Try another search term or change the status filter.
-                  </p>
+  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchTerm("");
-                      setStatusFilter("All");
-                    }}
-                    className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-                  >
-                    Clear Search and Filter
-                  </button>
+  {/* FILTERED PROJECT RESULTS */}
 
-                </div>
+  {projects.length === 0 ? (
 
-              ) : (
+    <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-secondary)] px-5 py-10 text-center">
 
-                <>
-                  <p className="mb-4 text-sm text-slate-500">
-                    Showing {filteredProjects.length} of {totalProjects} projects
-                  </p>
+      <h3 className="font-semibold text-[var(--foreground)]">
+        No projects yet
+      </h3>
 
-                  <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
+      <p className="mt-2 text-sm text-[var(--muted)]">
+        Create your first project using the form above.
+      </p>
 
-                    {filteredProjects.map((project) => (
+    </div>
 
-                      <ProjectCard
-                        key={project.id}
-                        project={project}
-                        onCompleteTask={completeTask}
-                        onAddTask={addTask}
-                        onChangeTaskStatus={changeTaskStatus}
-                        onEditTask={editTask}
-                        onDeleteTask={deleteTask}
-                        onEditProject={editProject}
-                        onDeleteProject={deleteProject}
-                      />
+  ) : filteredProjects.length === 0 ? (
 
-                    ))}
+    <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-secondary)] p-6 text-center">
 
-                  </div>
-                </>
+      <p className="font-semibold text-[var(--foreground)]">
+        No matching projects found.
+      </p>
 
-              )}
+      <p className="mt-2 text-sm text-[var(--muted)]">
+        Try another search term or change the status filter.
+      </p>
 
+      <button
+        type="button"
+        onClick={() => {
+          setSearchTerm("");
+          setStatusFilter("All");
+        }}
+        className="mt-4 rounded-lg bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--primary-hover)]"
+      >
+        Clear Search and Filter
+      </button>
 
-            </section>
+    </div>
+
+  ) : (
+
+    <>
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+
+        <p className="text-sm text-[var(--muted)]">
+          Showing <span className="font-bold text-[var(--foreground)]">{filteredProjects.length}</span> of {totalProjects} projects
+        </p>
+
+        {(searchTerm || statusFilter !== "All") && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchTerm("");
+              setStatusFilter("All");
+            }}
+            className="text-sm font-semibold text-[var(--primary-muted)] transition hover:underline"
+          >
+            Reset filters
+          </button>
+        )}
+
+      </div>
+
+      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
+
+        {filteredProjects.map((project) => (
+
+          <ProjectCard
+            key={project.id}
+            project={project}
+            onCompleteTask={completeTask}
+            onAddTask={addTask}
+            onChangeTaskStatus={changeTaskStatus}
+            onEditTask={editTask}
+            onDeleteTask={deleteTask}
+            onEditProject={editProject}
+            onDeleteProject={deleteProject}
+          />
+
+        ))}
+
+      </div>
+
+    </>
+
+  )}
+
+</section>
 
           </>
 
