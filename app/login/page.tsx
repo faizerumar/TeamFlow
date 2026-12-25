@@ -56,12 +56,13 @@ function LoginPageContent() {
     <main className="flex min-h-screen items-center justify-center bg-[#f8f5f6] px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-          <Link
-            href="/login"
-            className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#701c35] text-3xl font-bold text-white shadow-lg shadow-[#701c35]/20"
-          >
-            T
-          </Link>
+         <Link href="/login" className="mx-auto mb-5 block w-fit">
+  <img
+    src="/brand/teamflow-logo.svg"
+    alt="TeamFlow"
+    className="h-auto w-64 object-contain"
+  />
+</Link>
 
           <h1 className="text-3xl font-bold tracking-tight text-[#29151d]">
             Welcome to TeamFlow

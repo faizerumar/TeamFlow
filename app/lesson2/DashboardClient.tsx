@@ -2024,9 +2024,11 @@ const mediumPriorityStop =
   <div className="min-w-0 flex-1">
 
     <div className="mb-3 flex items-center gap-3">
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary)] text-xl font-bold text-white shadow-sm">
-        T
-      </div>
+      <img
+  src="/brand/teamflow-icon.svg"
+  alt="TeamFlow logo"
+  className="h-11 w-11 rounded-xl object-contain shadow-sm"
+/>
 
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--primary-muted)]">

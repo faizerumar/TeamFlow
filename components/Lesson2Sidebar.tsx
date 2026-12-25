@@ -86,9 +86,11 @@ export default function Lesson2Sidebar() {
         }`}
       >
         <div className="flex h-20 items-center gap-3 border-b border-[var(--border)] px-6">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#701c35] text-xl font-bold text-white shadow-md">
-            T
-          </div>
+          <img
+  src="/brand/teamflow-icon.svg"
+  alt="TeamFlow logo"
+  className="h-11 w-11 rounded-xl object-contain"
+/>
 
           <div>
             <h1 className="text-xl font-bold tracking-tight text-[var(--foreground)]">

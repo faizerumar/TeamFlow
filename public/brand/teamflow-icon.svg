@@ -1,0 +1,28 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="maroon" x1="10" y1="10" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A04460"/>
+      <stop offset="1" stop-color="#701C35"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="120" height="120" rx="27" fill="url(#maroon)"/>
+
+  <path
+    d="M13 36C31 36 48 30 64 18C76 9 91 10 105 15C91 27 80 40 63 45C46 50 29 49 13 48V36Z"
+    fill="white"
+  />
+
+  <path
+    d="M34 51C53 51 72 45 88 34C82 53 71 65 55 72L48 103C46 110 39 114 30 112L22 110L33 61L34 51Z"
+    fill="white"
+  />
+
+  <path
+    d="M53 47C70 44 85 35 98 22C92 37 81 49 65 55"
+    stroke="#E8B9C8"
+    stroke-width="3"
+    stroke-linecap="round"
+  />
+</svg>
