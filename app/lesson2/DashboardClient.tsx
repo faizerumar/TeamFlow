@@ -2799,7 +2799,10 @@ const mediumPriorityStop =
 
 {/* PROJECT LIST */}
 
-<section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7">
+<section
+  id="projects"
+  className="scroll-mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7"
+>
 
   {/* SECTION HEADER */}
 

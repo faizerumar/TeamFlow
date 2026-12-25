@@ -421,7 +421,10 @@ await loadWorkspaceData();
 
         {/* WORKSPACE OVERVIEW */}
 
-        <section className="mb-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
+   <section
+  id="members"
+  className="mb-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm"
+>
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-medium text-[var(--muted)]">
@@ -568,7 +571,10 @@ await loadWorkspaceData();
         {/* INVITATION HISTORY */}
 
         {(isOwner || currentUserRole === "ADMIN") && (
-          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
+          <section
+  id="invitations"
+  className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm"
+>
             <div className="mb-6">
               <h2 className="text-xl font-bold">
                 Invitation History
