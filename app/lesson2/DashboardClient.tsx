@@ -925,6 +925,34 @@ function ProjectCard({
 
 export default function LessonTwoPage() {
 
+  // THEME PREFERENCE
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("teamflow-theme");
+
+    if (savedTheme === "light" || savedTheme === "dark") {
+      setTheme(savedTheme);
+      document.documentElement.classList.toggle(
+        "dark",
+        savedTheme === "dark"
+      );
+    }
+  }, []);
+
+  function toggleTheme() {
+    const nextTheme = theme === "light" ? "dark" : "light";
+
+    setTheme(nextTheme);
+
+    document.documentElement.classList.toggle(
+      "dark",
+      nextTheme === "dark"
+    );
+
+    localStorage.setItem("teamflow-theme", nextTheme);
+  }
+
   const [projects, setProjects] =
     useState<Project[]>(initialProjects);
 
@@ -1826,27 +1854,45 @@ if (!cancelled) {
   // ========================================
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-slate-100 p-3 sm:p-6 md:p-8">
+    <main className="teamflow-dashboard min-h-screen overflow-x-hidden bg-slate-100 p-3 sm:p-6 md:p-8">
 
       <div className="mx-auto w-full max-w-6xl min-w-0">
 
-       <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+      
+{/* DASHBOARD HEADER */}
+
+<div className="mb-8 flex flex-col gap-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7 lg:flex-row lg:items-start lg:justify-between">
+
+  {/* BRANDING AND WORKSPACE */}
 
   <div className="min-w-0 flex-1">
-    <h1 className="text-3xl font-bold text-slate-900">
-      TeamFlow Dashboard
-    </h1>
 
-    <p className="mt-2 text-slate-500">
-     Manage your projects and monitor your team&apos;s progress.
+    <div className="mb-3 flex items-center gap-3">
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary)] text-xl font-bold text-white shadow-sm">
+        T
+      </div>
+
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--primary-muted)]">
+          TeamFlow Workspace
+        </p>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)] sm:text-3xl">
+          Dashboard
+        </h1>
+      </div>
+    </div>
+
+    <p className="mt-2 text-sm text-[var(--muted)] sm:text-base">
+      Manage your projects and monitor your team's progress.
     </p>
 
     {/* ACTIVE WORKSPACE SELECTOR */}
-    <div className="mt-5 max-w-md rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+
+    <div className="mt-6 max-w-md rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-4">
 
       <label
         htmlFor="activeWorkspace"
-        className="mb-2 block text-sm font-semibold text-slate-700"
+        className="mb-2 block text-sm font-semibold text-[var(--foreground)]"
       >
         Active Workspace
       </label>
@@ -1869,7 +1915,7 @@ if (!cancelled) {
           workspaceSwitching ||
           workspaces.length === 0
         }
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+        className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm font-medium text-[var(--foreground)] outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-muted)]/20 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {workspaceLoading ? (
           <option value="">Loading workspaces...</option>
@@ -1884,19 +1930,18 @@ if (!cancelled) {
         )}
       </select>
 
-      <div className="mt-2 flex items-center justify-between gap-2">
+      <div className="mt-3 flex items-center justify-between gap-2">
 
-        <p className="text-xs text-slate-500">
-          {workspaces.find(
-            (workspace) => workspace.id === activeWorkspaceId
-          )?.role ?? "Workspace member"}
+        <p className="text-xs font-medium text-[var(--muted)]">
+          Role: {
+            workspaces.find(
+              (workspace) => workspace.id === activeWorkspaceId
+            )?.role ?? "Workspace member"
+          }
         </p>
 
-
-
-
         {workspaceSwitching && (
-          <span className="text-xs font-medium text-indigo-600">
+          <span className="text-xs font-semibold text-[var(--primary-muted)]">
             Switching workspace...
           </span>
         )}
@@ -1912,15 +1957,35 @@ if (!cancelled) {
     </div>
   </div>
 
-  <button
-    type="button"
-    onClick={() => signOut({ redirectTo: "/login" })}
-    className="rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700"
-  >
-    Logout
-  </button>
+  {/* ACTION BUTTONS */}
+
+  <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+      className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] shadow-sm transition hover:border-[var(--primary-muted)] hover:bg-[var(--primary-soft)]"
+    >
+      <span aria-hidden="true">
+        {theme === "light" ? "Moon" : "Sun"}
+      </span>
+
+      {theme === "light" ? "Dark Mode" : "Light Mode"}
+    </button>
+
+    <button
+      type="button"
+      onClick={() => signOut({ redirectTo: "/login" })}
+      className="rounded-xl bg-[var(--primary)] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)]"
+    >
+      Logout
+    </button>
+
+  </div>
 
 </div>
+
 
         {!isLoaded ? (
 
@@ -1950,53 +2015,128 @@ if (!cancelled) {
 
             {/* DASHBOARD STATISTICS */}
 
-            <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
 
-              <div className="rounded-xl bg-white p-6 shadow-sm">
-                <p className="text-sm text-slate-500">
-                  Total Projects
-                </p>
+{/* DASHBOARD STATISTICS */}
 
-                <h2 className="mt-2 text-3xl font-bold">
-                  {totalProjects}
-                </h2>
-              </div>
+<div className="mb-8">
 
-              <div className="rounded-xl bg-white p-6 shadow-sm">
-                <p className="text-sm text-slate-500">
-                  Total Tasks
-                </p>
+  <div className="mb-5">
+    <h2 className="text-lg font-bold text-[var(--foreground)]">
+      Overview
+    </h2>
+    <p className="mt-1 text-sm text-[var(--muted)]">
+      A quick summary of your workspace activity.
+    </p>
+  </div>
 
-                <h2 className="mt-2 text-3xl font-bold">
-                  {totalTasks}
-                </h2>
-              </div>
+  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
 
-              <div className="rounded-xl bg-white p-6 shadow-sm">
-                <p className="text-sm text-slate-500">
-                  Completed Tasks
-                </p>
+    {/* TOTAL PROJECTS */}
 
-                <h2 className="mt-2 text-3xl font-bold">
-                  {completedTasks}
-                </h2>
-              </div>
+    <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+      <div className="absolute left-0 top-0 h-full w-1 bg-[var(--primary)]" />
 
-              <div className="rounded-xl bg-white p-6 shadow-sm">
-                <p className="text-sm text-slate-500">In Progress</p>
-                <h2 className="mt-2 text-3xl font-bold">
-                  {projects.reduce((total, project) => total + project.tasks.filter((task) => task.status === "In Progress").length, 0)}
-                </h2>
-              </div>
+      <p className="text-sm font-medium text-[var(--muted)]">
+        Total Projects
+      </p>
 
-              <div className="rounded-xl bg-white p-6 shadow-sm">
-                <p className="text-sm text-slate-500">To Do</p>
-                <h2 className="mt-2 text-3xl font-bold">
-                  {projects.reduce((total, project) => total + project.tasks.filter((task) => task.status === "To Do").length, 0)}
-                </h2>
-              </div>
+      <h3 className="mt-3 text-3xl font-bold tracking-tight text-[var(--foreground)]">
+        {totalProjects}
+      </h3>
 
-            </div>
+      <p className="mt-2 text-xs font-semibold text-[var(--primary-muted)]">
+        Workspace projects
+      </p>
+    </div>
+
+    {/* TOTAL TASKS */}
+
+    <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+      <div className="absolute left-0 top-0 h-full w-1 bg-slate-400" />
+
+      <p className="text-sm font-medium text-[var(--muted)]">
+        Total Tasks
+      </p>
+
+      <h3 className="mt-3 text-3xl font-bold tracking-tight text-[var(--foreground)]">
+        {totalTasks}
+      </h3>
+
+      <p className="mt-2 text-xs font-semibold text-[var(--muted)]">
+        Across all projects
+      </p>
+    </div>
+
+    {/* COMPLETED TASKS */}
+
+    <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+      <div className="absolute left-0 top-0 h-full w-1 bg-green-500" />
+
+      <p className="text-sm font-medium text-[var(--muted)]">
+        Completed Tasks
+      </p>
+
+      <h3 className="mt-3 text-3xl font-bold tracking-tight text-[var(--success)]">
+        {completedTasks}
+      </h3>
+
+      <p className="mt-2 text-xs font-semibold text-[var(--muted)]">
+        Successfully completed
+      </p>
+    </div>
+
+    {/* IN PROGRESS */}
+
+    <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+      <div className="absolute left-0 top-0 h-full w-1 bg-amber-500" />
+
+      <p className="text-sm font-medium text-[var(--muted)]">
+        In Progress
+      </p>
+
+      <h3 className="mt-3 text-3xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
+        {projects.reduce(
+          (total, project) =>
+            total +
+            project.tasks.filter(
+              (task) => task.status === "In Progress"
+            ).length,
+          0
+        )}
+      </h3>
+
+      <p className="mt-2 text-xs font-semibold text-[var(--muted)]">
+        Currently being worked on
+      </p>
+    </div>
+
+    {/* TO DO */}
+
+    <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+      <div className="absolute left-0 top-0 h-full w-1 bg-[var(--primary-muted)]" />
+
+      <p className="text-sm font-medium text-[var(--muted)]">
+        To Do
+      </p>
+
+      <h3 className="mt-3 text-3xl font-bold tracking-tight text-[var(--foreground)]">
+        {projects.reduce(
+          (total, project) =>
+            total +
+            project.tasks.filter(
+              (task) => task.status === "To Do"
+            ).length,
+          0
+        )}
+      </h3>
+
+      <p className="mt-2 text-xs font-semibold text-[var(--muted)]">
+        Waiting to be started
+      </p>
+    </div>
+
+  </div>
+</div>
 
 
             {/* BACKUP AND RESTORE */}
