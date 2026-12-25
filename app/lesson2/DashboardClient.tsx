@@ -2324,53 +2324,88 @@ if (!cancelled) {
 
             {/* CREATE NEW PROJECT */}
 
-            <section className="mb-8 rounded-xl bg-white p-4 shadow-sm sm:p-6">
+{/* CREATE NEW PROJECT */}
 
-              <h2 className="mb-4 text-xl font-bold">
-                Create New Project
-              </h2>
+<section className="mb-8 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm">
 
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  addProject();
-                }}
-                className="flex flex-col gap-3 sm:flex-row"
-              >
+  <div className="border-b border-[var(--border)] px-5 py-5 sm:px-7">
 
-                <input
-                  type="text"
-                  value={projectName}
-                  onChange={(event) => {
-                    setProjectName(event.target.value);
-                    setError("");
-                  }}
-                  placeholder="Enter project name"
-                  maxLength={50}
-                  aria-label="New project name"
-                  className="flex-1 rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
-                />
+    <div className="flex items-center gap-3">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--primary)] text-xl font-bold text-white">
+        +
+      </div>
 
-                <button
-                  type="submit"
-                  className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
-                >
-                  + Add Project
-                </button>
+      <div>
+        <h2 className="text-lg font-bold text-[var(--foreground)]">
+          Create New Project
+        </h2>
 
-              </form>
+        <p className="mt-1 text-sm text-[var(--muted)]">
+          Start a new project and organize your team's work.
+        </p>
+      </div>
+    </div>
 
-              {error && (
-                <p className="mt-2 text-sm text-red-600">
-                  {error}
-                </p>
-              )}
+  </div>
 
-              <p className="mt-2 text-xs text-slate-400">
-                Each new project starts with 5 tasks.
-              </p>
+  <div className="p-5 sm:p-7">
 
-            </section>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        addProject();
+      }}
+      className="flex flex-col gap-3 sm:flex-row sm:items-start"
+    >
+
+      <div className="min-w-0 flex-1">
+
+        <label
+          htmlFor="new-project-name"
+          className="mb-2 block text-sm font-semibold text-[var(--foreground)]"
+        >
+          Project Name
+        </label>
+
+        <input
+          id="new-project-name"
+          type="text"
+          value={projectName}
+          onChange={(event) => {
+            setProjectName(event.target.value);
+            setError("");
+          }}
+          placeholder="e.g. Website Redesign"
+          maxLength={50}
+          aria-label="New project name"
+          className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-3 text-sm text-[var(--foreground)] outline-none transition placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary-muted)]/20"
+        />
+
+      </div>
+
+      <button
+        type="submit"
+        className="mt-0 rounded-xl bg-[var(--primary)] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)] sm:mt-7"
+      >
+        + Add Project
+      </button>
+
+    </form>
+
+    {error && (
+      <p className="mt-3 text-sm font-medium text-red-600 dark:text-red-400">
+        {error}
+      </p>
+    )}
+
+    <p className="mt-3 text-xs text-[var(--muted)]">
+      Each new project starts with 5 tasks.
+    </p>
+
+  </div>
+
+</section>
+
 
             {/* PROJECT LIST */}
 
