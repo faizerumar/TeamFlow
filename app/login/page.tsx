@@ -3,6 +3,7 @@
 
 import { FormEvent, Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 function LoginPageContent() {
@@ -16,7 +17,6 @@ function LoginPageContent() {
 
   const requestedUrl = searchParams.get("callbackUrl");
 
-  // Allow only safe, same-site paths.
   const callbackUrl =
     requestedUrl &&
     requestedUrl.startsWith("/") &&
@@ -53,32 +53,39 @@ function LoginPageContent() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-10">
+    <main className="flex min-h-screen items-center justify-center bg-[#f8f5f6] px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl font-bold text-white shadow-lg shadow-blue-600/20">
+          <Link
+            href="/login"
+            className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#701c35] text-3xl font-bold text-white shadow-lg shadow-[#701c35]/20"
+          >
             T
-          </div>
+          </Link>
 
-          <h1 className="text-3xl font-bold tracking-tight text-white">
+          <h1 className="text-3xl font-bold tracking-tight text-[#29151d]">
             Welcome to TeamFlow
           </h1>
 
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-[#786b70]">
             Sign in to continue to your workspace.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
-          <h2 className="mb-6 text-xl font-semibold text-white">
+        <div className="rounded-2xl border border-[#eadfe3] bg-white p-8 shadow-xl shadow-[#701c35]/5 sm:p-9">
+          <h2 className="mb-2 text-xl font-bold text-[#29151d]">
             Sign in to your account
           </h2>
+
+          <p className="mb-7 text-sm text-[#786b70]">
+            Enter your account details below.
+          </p>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label
                 htmlFor="email"
-                className="mb-2 block text-sm font-medium text-slate-300"
+                className="mb-2 block text-sm font-semibold text-[#44343a]"
               >
                 Email address
               </label>
@@ -91,14 +98,14 @@ function LoginPageContent() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                className="w-full rounded-xl border border-[#e5d9de] bg-white px-4 py-3 text-sm text-[#29151d] outline-none transition placeholder:text-[#a99ba1] focus:border-[#701c35] focus:ring-4 focus:ring-[#701c35]/10"
               />
             </div>
 
             <div>
               <label
                 htmlFor="password"
-                className="mb-2 block text-sm font-medium text-slate-300"
+                className="mb-2 block text-sm font-semibold text-[#44343a]"
               >
                 Password
               </label>
@@ -111,14 +118,14 @@ function LoginPageContent() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Enter your password"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                className="w-full rounded-xl border border-[#e5d9de] bg-white px-4 py-3 text-sm text-[#29151d] outline-none transition placeholder:text-[#a99ba1] focus:border-[#701c35] focus:ring-4 focus:ring-[#701c35]/10"
               />
             </div>
 
             {error && (
               <div
                 role="alert"
-                className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
               >
                 {error}
               </div>
@@ -127,13 +134,25 @@ function LoginPageContent() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-xl bg-[#701c35] px-4 py-3.5 font-semibold text-white shadow-md shadow-[#701c35]/15 transition hover:bg-[#571429] hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-xs text-slate-500">
+          <div className="my-7 border-t border-[#eee5e8]" />
+
+          <p className="text-center text-sm text-[#786b70]">
+            Don&apos;t have an account?{" "}
+            <Link
+              href="/register"
+              className="font-bold text-[#701c35] transition hover:text-[#a04460] hover:underline"
+            >
+              Create an account
+            </Link>
+          </p>
+
+          <p className="mt-6 text-center text-xs text-[#a09499]">
             Secure workspace access powered by TeamFlow.
           </p>
         </div>
@@ -146,8 +165,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-10">
-          <p className="text-sm text-slate-400">Loading login page...</p>
+        <main className="flex min-h-screen items-center justify-center bg-[#f8f5f6] px-4 py-10">
+          <p className="text-sm text-[#786b70]">Loading login page...</p>
         </main>
       }
     >
