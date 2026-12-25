@@ -3,15 +3,16 @@
 
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
+import Link from "next/link";
 
 // ==========================================
 // 1. TYPESCRIPT DATA STRUCTURES
 // ==========================================
 
-type TaskPriority = "Low" | "Medium" | "High";
-type TaskStatus = "To Do" | "In Progress" | "Done";
+export type TaskPriority = "Low" | "Medium" | "High";
+export type TaskStatus = "To Do" | "In Progress" | "Done";
 
-type Task = {
+export type Task = {
   id: number;
   title: string;
   completed: boolean;
@@ -20,7 +21,7 @@ type Task = {
   dueDate: string;
 };
 
-type Project = {
+export type Project = {
   id: number;
   name: string;
   tasks: Task[];
@@ -46,7 +47,7 @@ type WorkspaceOption = {
 type ProjectStatus = "Pending" | "In Progress" | "Completed";
 type TaskSortOption = "Default" | "Priority" | "Due Date" | "Status";
 
-type ProjectCardProps = {
+export type ProjectCardProps = {
   project: Project;
   onCompleteTask: (id: number) => void;
   onAddTask: (
@@ -349,7 +350,7 @@ function getProjectStatus(project: Project): ProjectStatus {
 // 7. PROJECT CARD COMPONENT
 // ==========================================
 
-function ProjectCard({
+export function ProjectCard({
   project,
   onCompleteTask,
   onAddTask,
@@ -2643,25 +2644,103 @@ if (!cancelled) {
 
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
+      
+<div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
+  {filteredProjects.map((project) => {
+    const totalTasks = project.tasks.length;
 
-        {filteredProjects.map((project) => (
+    const completedTasks = project.tasks.filter(
+      (task) => task.status === "Done"
+    ).length;
 
-          <ProjectCard
-            key={project.id}
-            project={project}
-            onCompleteTask={completeTask}
-            onAddTask={addTask}
-            onChangeTaskStatus={changeTaskStatus}
-            onEditTask={editTask}
-            onDeleteTask={deleteTask}
-            onEditProject={editProject}
-            onDeleteProject={deleteProject}
-          />
+    const remainingTasks = totalTasks - completedTasks;
 
-        ))}
+    const progress =
+      totalTasks === 0
+        ? 0
+        : Math.round((completedTasks / totalTasks) * 100);
 
+    const status =
+      totalTasks === 0 || completedTasks === 0
+        ? "Pending"
+        : completedTasks === totalTasks
+          ? "Completed"
+          : "In Progress";
+
+    return (
+      <div
+        key={project.id}
+        className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm transition hover:shadow-md"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="truncate text-lg font-bold text-[var(--foreground)]">
+              {project.name}
+            </h3>
+
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              {totalTasks} total tasks
+            </p>
+          </div>
+
+          <span
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+              status === "Completed"
+                ? "bg-green-100 text-green-700"
+                : status === "In Progress"
+                  ? "bg-blue-100 text-blue-700"
+                  : "bg-amber-100 text-amber-700"
+            }`}
+          >
+            {status}
+          </span>
+        </div>
+
+        <div className="mt-6">
+          <div className="mb-2 flex items-center justify-between text-sm">
+            <span className="text-[var(--muted)]">Project progress</span>
+            <span className="font-semibold text-[var(--foreground)]">
+              {progress}%
+            </span>
+          </div>
+
+          <div className="h-2 overflow-hidden rounded-full bg-[var(--border)]">
+            <div
+              className="h-full rounded-full bg-[var(--primary)] transition-all"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="rounded-xl bg-[var(--background)] p-3">
+            <p className="text-xs text-[var(--muted)]">Completed</p>
+            <p className="mt-1 text-xl font-bold text-[var(--foreground)]">
+              {completedTasks}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-[var(--background)] p-3">
+            <p className="text-xs text-[var(--muted)]">Remaining</p>
+            <p className="mt-1 text-xl font-bold text-[var(--foreground)]">
+              {remainingTasks}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-5 flex justify-end">
+          <Link
+            href={`/lesson2/projects/${project.id}`}
+            className="rounded-lg bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+          >
+            Open Project →
+          </Link>
+        </div>
       </div>
+    );
+  })}
+</div>
+
 
     </>
 
