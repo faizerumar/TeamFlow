@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 import { getActiveWorkspaceMembership } from "@/lib/workspace";
+import { createActivity } from "@/lib/activity";
 
 function formatProject(project: {
   id: number;
@@ -62,7 +63,6 @@ export async function GET() {
       );
     }
 
-    // Get the user's currently selected workspace.
     const membership =
       await getActiveWorkspaceMembership(userId);
 
@@ -117,7 +117,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Get the user's currently selected workspace.
     const membership =
       await getActiveWorkspaceMembership(userId);
 
@@ -156,39 +155,61 @@ export async function POST(request: Request) {
 
     if (name.length < 3 || name.length > 50) {
       return NextResponse.json(
-        { error: "Project name must be between 3 and 50 characters." },
+        {
+          error:
+            "Project name must be between 3 and 50 characters.",
+        },
         { status: 400 }
       );
     }
 
-    const highestPosition = await prisma.project.aggregate({
-      where: {
-        workspaceId: membership.workspaceId,
-      },
-      _max: {
-        position: true,
-      },
-    });
+    const project = await prisma.$transaction(async (tx) => {
+      const highestPosition = await tx.project.aggregate({
+        where: {
+          workspaceId: membership.workspaceId,
+        },
+        _max: {
+          position: true,
+        },
+      });
 
-    const project = await prisma.project.create({
-      data: {
-        name,
+      const createdProject = await tx.project.create({
+        data: {
+          name,
+          workspaceId: membership.workspaceId,
+          position: (highestPosition._max.position ?? -1) + 1,
+          tasks: {
+            create: Array.from({ length: 5 }, (_, index) => ({
+              title: `Task ${index + 1}`,
+              status: "TODO",
+              priority: "MEDIUM",
+              position: index,
+            })),
+          },
+        },
+        include: {
+          tasks: {
+            orderBy: [{ position: "asc" }, { id: "asc" }],
+          },
+        },
+      });
+
+      await createActivity(tx, {
         workspaceId: membership.workspaceId,
-        position: (highestPosition._max.position ?? -1) + 1,
-        tasks: {
-          create: Array.from({ length: 5 }, (_, index) => ({
-            title: `Task ${index + 1}`,
-            status: "TODO",
-            priority: "MEDIUM",
-            position: index,
-          })),
+        actorId: userId,
+        actorName: session.user.name?.trim() || "Unknown user",
+        actorEmail:
+          session.user.email?.trim().toLowerCase() || "unknown",
+        action: "PROJECT_CREATED",
+        description: `Created project "${createdProject.name}".`,
+        metadata: {
+          projectId: createdProject.id,
+          projectName: createdProject.name,
+          starterTaskCount: 5,
         },
-      },
-      include: {
-        tasks: {
-          orderBy: [{ position: "asc" }, { id: "asc" }],
-        },
-      },
+      });
+
+      return createdProject;
     });
 
     return NextResponse.json(formatProject(project), {

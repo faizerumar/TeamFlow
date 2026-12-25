@@ -5,6 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 import { getActiveWorkspaceMembership } from "@/lib/workspace";
+import { createActivity } from "@/lib/activity";
 
 // Invitations remain valid for seven days.
 const INVITATION_VALIDITY_DAYS = 7;
@@ -18,10 +19,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   );
 }
 
-// POST: Create a secure workspace invitation.
-export async function POST(request: Request) {
+// GET: Retrieve invitations belonging to the active workspace.
+export async function GET() {
   try {
-    // 1. Check authentication.
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -31,7 +31,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Validate the logged-in user's ID.
     const userId = Number(session.user.id);
 
     if (!Number.isSafeInteger(userId) || userId <= 0) {
@@ -41,7 +40,98 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Read and validate the request body.
+    const membership =
+      await getActiveWorkspaceMembership(userId);
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      );
+    }
+
+    if (
+      membership.role !== "OWNER" &&
+      membership.role !== "ADMIN"
+    ) {
+      return NextResponse.json(
+        { error: "You do not have permission to view invitations." },
+        { status: 403 }
+      );
+    }
+
+    const now = new Date();
+
+    await prisma.workspaceInvitation.updateMany({
+      where: {
+        workspaceId: membership.workspaceId,
+        status: "PENDING",
+        expiresAt: {
+          lte: now,
+        },
+      },
+      data: {
+        status: "EXPIRED",
+      },
+    });
+
+    const invitations =
+      await prisma.workspaceInvitation.findMany({
+        where: {
+          workspaceId: membership.workspaceId,
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          status: true,
+          expiresAt: true,
+          createdAt: true,
+          invitedBy: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      });
+
+    return NextResponse.json({
+      invitations,
+    });
+  } catch (error) {
+    console.error("Failed to retrieve workspace invitations:", error);
+
+    return NextResponse.json(
+      { error: "Unable to retrieve workspace invitations." },
+      { status: 500 }
+    );
+  }
+}
+
+// POST: Create a secure workspace invitation.
+export async function POST(request: Request) {
+  try {
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    const userId = Number(session.user.id);
+
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      );
+    }
+
     let body: unknown;
 
     try {
@@ -70,7 +160,6 @@ export async function POST(request: Request) {
         ? body.role.trim().toUpperCase()
         : "MEMBER";
 
-    // 4. Validate the email address.
     if (
       email.length > 254 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
@@ -81,7 +170,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Validate the requested role.
     if (
       requestedRole !== "ADMIN" &&
       requestedRole !== "MEMBER"
@@ -92,7 +180,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // 6. Get the inviter's currently selected workspace.
     const membership =
       await getActiveWorkspaceMembership(userId);
 
@@ -103,7 +190,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // 7. Only OWNER and ADMIN can invite members.
     if (
       membership.role !== "OWNER" &&
       membership.role !== "ADMIN"
@@ -114,7 +200,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // 8. ADMINs can invite MEMBERs only.
     if (
       membership.role === "ADMIN" &&
       requestedRole !== "MEMBER"
@@ -125,7 +210,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // 9. Prevent inviting someone already in this workspace.
     const existingMember = await prisma.workspaceMember.findFirst({
       where: {
         workspaceId: membership.workspaceId,
@@ -141,7 +225,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // 10. Check for an existing pending invitation.
     const existingInvitation =
       await prisma.workspaceInvitation.findFirst({
         where: {
@@ -162,7 +245,6 @@ export async function POST(request: Request) {
         );
       }
 
-      // Mark an expired invitation before creating a replacement.
       await prisma.workspaceInvitation.updateMany({
         where: {
           id: existingInvitation.id,
@@ -175,42 +257,58 @@ export async function POST(request: Request) {
       });
     }
 
-    // 11. Generate a cryptographically secure invitation token.
     const token = randomBytes(32).toString("hex");
 
-    // Store only the SHA-256 hash, never the original token.
     const tokenHash = createHash("sha256")
       .update(token)
       .digest("hex");
 
-    // 12. Calculate the expiration date.
     const expiresAt = new Date(
       now.getTime() +
         INVITATION_VALIDITY_DAYS * 24 * 60 * 60 * 1000
     );
 
-    // 13. Save the invitation in the active workspace.
-    const invitation = await prisma.workspaceInvitation.create({
-      data: {
-        email,
+    // Create the invitation and activity together.
+    const invitation = await prisma.$transaction(async (tx) => {
+      const createdInvitation =
+        await tx.workspaceInvitation.create({
+          data: {
+            email,
+            workspaceId: membership.workspaceId,
+            invitedById: userId,
+            role: requestedRole,
+            status: "PENDING",
+            tokenHash,
+            expiresAt,
+          },
+          select: {
+            id: true,
+            email: true,
+            role: true,
+            status: true,
+            expiresAt: true,
+            createdAt: true,
+          },
+        });
+
+      await createActivity(tx, {
         workspaceId: membership.workspaceId,
-        invitedById: userId,
-        role: requestedRole,
-        status: "PENDING",
-        tokenHash,
-        expiresAt,
-      },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        status: true,
-        expiresAt: true,
-        createdAt: true,
-      },
+        actorId: userId,
+        actorName: session.user.name ?? "Workspace member",
+        actorEmail: session.user.email ?? "",
+        action: "INVITATION_CREATED",
+        description: `An invitation was created for ${email} with the ${requestedRole} role.`,
+        metadata: {
+          invitationId: createdInvitation.id,
+          invitedEmail: email,
+          invitedRole: requestedRole,
+          expiresAt: expiresAt.toISOString(),
+        },
+      });
+
+      return createdInvitation;
     });
 
-    // 14. Return the invitation link to the authorized inviter.
     return NextResponse.json(
       {
         message: "Workspace invitation created successfully.",

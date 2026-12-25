@@ -2086,6 +2086,17 @@ const mediumPriorityStop =
         )}
       </select>
 
+      <div className="mt-4">
+  <Link
+    href="/lesson2/workspace"
+    className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+  >
+    <span>⚙</span>
+    Workspace Management
+    <span>→</span>
+  </Link>
+</div>
+
       <div className="mt-3 flex items-center justify-between gap-2">
 
         <p className="text-xs font-medium text-[var(--muted)]">

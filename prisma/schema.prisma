@@ -20,7 +20,7 @@ model User {
   sentInvitations                                WorkspaceInvitation[]
   memberships                                    WorkspaceMember[]
   createdWorkspaces                              Workspace[]           @relation("WorkspaceCreator")
-
+activities                                     WorkspaceActivity[]
   @@index([activeWorkspaceId])
   @@map("users")
 }
@@ -36,6 +36,7 @@ model Workspace {
   users_users_activeWorkspaceIdToworkspaces User[]                @relation("users_activeWorkspaceIdToworkspaces")
   invitations                               WorkspaceInvitation[]
   members                                   WorkspaceMember[]
+  activities                                WorkspaceActivity[]
   createdBy                                 User                  @relation("WorkspaceCreator", fields: [createdById], references: [id])
 
   @@index([createdById])
@@ -140,6 +141,25 @@ model DataMigration {
   @@map("data_migrations")
 }
 
+model WorkspaceActivity {
+  id          Int            @id @default(autoincrement())
+  workspaceId Int
+  actorId     Int?
+  actorName   String
+  actorEmail  String
+  action      ActivityAction
+  description String
+  metadata    Json?
+  createdAt   DateTime       @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([actorId])
+  @@map("workspace_activities")
+}
+
 enum TaskStatus {
   TODO
   IN_PROGRESS
@@ -163,4 +183,23 @@ enum InvitationStatus {
   ACCEPTED
   REVOKED
   EXPIRED
+}
+
+enum ActivityAction {
+  PROJECT_CREATED
+  PROJECT_RENAMED
+  PROJECT_DELETED
+
+  TASK_CREATED
+  TASK_UPDATED
+  TASK_COMPLETED
+  TASK_DELETED
+
+  MEMBER_JOINED
+  MEMBER_ROLE_CHANGED
+  MEMBER_REMOVED
+
+  INVITATION_CREATED
+  INVITATION_ACCEPTED
+  INVITATION_REVOKED
 }

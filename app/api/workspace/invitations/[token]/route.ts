@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
+import { getActiveWorkspaceMembership } from "@/lib/workspace";
+import { createActivity } from "@/lib/activity";
 
 type RouteContext = {
   params: Promise<{
@@ -155,6 +157,7 @@ export async function POST(
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: {
+        name: true,
         email: true,
       },
     });
@@ -291,8 +294,6 @@ export async function POST(
         },
       });
 
-      // Select the invited workspace only if the user
-      // does not already have an active workspace.
       await tx.user.updateMany({
         where: {
           id: userId,
@@ -300,6 +301,39 @@ export async function POST(
         },
         data: {
           activeWorkspaceId: currentInvitation.workspaceId,
+        },
+      });
+
+      const actorName = user.name ?? "Workspace member";
+      const actorEmail = user.email;
+
+      await createActivity(tx, {
+        workspaceId: currentInvitation.workspaceId,
+        actorId: userId,
+        actorName,
+        actorEmail,
+        action: "INVITATION_ACCEPTED",
+        description: `${actorName} accepted a workspace invitation.`,
+        metadata: {
+          invitationId: currentInvitation.id,
+          invitedEmail: currentInvitation.email,
+          invitedRole: currentInvitation.role,
+        },
+      });
+
+      await createActivity(tx, {
+        workspaceId: currentInvitation.workspaceId,
+        actorId: userId,
+        actorName,
+        actorEmail,
+        action: "MEMBER_JOINED",
+        description: `${actorName} joined the workspace as ${membership.role}.`,
+        metadata: {
+          memberId: membership.id,
+          memberUserId: userId,
+          memberName: actorName,
+          memberEmail: actorEmail,
+          role: membership.role,
         },
       });
 
@@ -338,6 +372,167 @@ export async function POST(
 
     return NextResponse.json(
       { error: "Unable to accept this invitation." },
+      { status: 500 }
+    );
+  }
+}
+
+// PATCH: Revoke a pending workspace invitation.
+export async function PATCH(
+  _request: Request,
+  context: RouteContext
+) {
+  try {
+    const { token: invitationIdParam } = await context.params;
+    const invitationId = Number(invitationIdParam);
+
+    if (!Number.isSafeInteger(invitationId) || invitationId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid invitation ID." },
+        { status: 400 }
+      );
+    }
+
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    const userId = Number(session.user.id);
+
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Invalid user session." },
+        { status: 401 }
+      );
+    }
+
+    const membership =
+      await getActiveWorkspaceMembership(userId);
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You do not belong to a workspace." },
+        { status: 403 }
+      );
+    }
+
+    if (membership.role !== "OWNER") {
+      return NextResponse.json(
+        { error: "Only the workspace owner can revoke invitations." },
+        { status: 403 }
+      );
+    }
+
+    const invitation =
+      await prisma.workspaceInvitation.findFirst({
+        where: {
+          id: invitationId,
+          workspaceId: membership.workspaceId,
+        },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          status: true,
+          expiresAt: true,
+        },
+      });
+
+    if (!invitation) {
+      return NextResponse.json(
+        { error: "Invitation not found." },
+        { status: 404 }
+      );
+    }
+
+    if (invitation.status !== "PENDING") {
+      return NextResponse.json(
+        { error: "Only pending invitations can be revoked." },
+        { status: 409 }
+      );
+    }
+
+    const now = new Date();
+
+    if (invitation.expiresAt <= now) {
+      await prisma.workspaceInvitation.updateMany({
+        where: {
+          id: invitation.id,
+          workspaceId: membership.workspaceId,
+          status: "PENDING",
+        },
+        data: {
+          status: "EXPIRED",
+        },
+      });
+
+      return NextResponse.json(
+        { error: "This invitation has expired." },
+        { status: 409 }
+      );
+    }
+
+    const revokeResult = await prisma.$transaction(async (tx) => {
+      const updateResult =
+        await tx.workspaceInvitation.updateMany({
+          where: {
+            id: invitation.id,
+            workspaceId: membership.workspaceId,
+            status: "PENDING",
+            expiresAt: {
+              gt: now,
+            },
+          },
+          data: {
+            status: "REVOKED",
+          },
+        });
+
+      if (updateResult.count !== 1) {
+        return false;
+      }
+
+      await createActivity(tx, {
+        workspaceId: membership.workspaceId,
+        actorId: userId,
+        actorName: session.user.name ?? "Workspace member",
+        actorEmail: session.user.email ?? "",
+        action: "INVITATION_REVOKED",
+        description: `The invitation for ${invitation.email} was revoked.`,
+        metadata: {
+          invitationId: invitation.id,
+          invitedEmail: invitation.email,
+          invitedRole: invitation.role,
+        },
+      });
+
+      return true;
+    });
+
+    if (!revokeResult) {
+      return NextResponse.json(
+        {
+          error:
+            "The invitation could not be revoked. Please refresh and try again.",
+        },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json({
+      message: "Invitation revoked successfully.",
+      invitationId: invitation.id,
+    });
+  } catch (error) {
+    console.error("Failed to revoke workspace invitation:", error);
+
+    return NextResponse.json(
+      { error: "Unable to revoke workspace invitation." },
       { status: 500 }
     );
   }

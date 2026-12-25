@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 import { getActiveWorkspaceMembership } from "@/lib/workspace";
+import { createActivity } from "@/lib/activity";
 
 type RouteContext = {
   params: Promise<{
@@ -16,7 +17,6 @@ export async function PATCH(
   { params }: RouteContext
 ) {
   try {
-    // 1. Authenticate the user.
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -35,7 +35,6 @@ export async function PATCH(
       );
     }
 
-    // 2. Resolve the active workspace.
     const membership =
       await getActiveWorkspaceMembership(userId);
 
@@ -46,7 +45,6 @@ export async function PATCH(
       );
     }
 
-    // 3. Validate the project ID.
     const { projectId } = await params;
     const id = Number(projectId);
 
@@ -57,7 +55,6 @@ export async function PATCH(
       );
     }
 
-    // 4. Read and validate the request body.
     let body: unknown;
 
     try {
@@ -93,35 +90,69 @@ export async function PATCH(
       );
     }
 
-    // 5. Update only a project in the active workspace.
-    const updateResult = await prisma.project.updateMany({
-      where: {
-        id,
-        workspaceId: membership.workspaceId,
-      },
-      data: {
-        name,
-      },
-    });
+    const updatedProject = await prisma.$transaction(async (tx) => {
+      const existingProject = await tx.project.findFirst({
+        where: {
+          id,
+          workspaceId: membership.workspaceId,
+        },
+      });
 
-    if (updateResult.count === 0) {
-      return NextResponse.json(
-        { error: "Project not found." },
-        { status: 404 }
-      );
-    }
+      if (!existingProject) {
+        return null;
+      }
 
-    // 6. Retrieve the updated project.
-    const updatedProject = await prisma.project.findFirst({
-      where: {
-        id,
+      if (existingProject.name === name) {
+        return existingProject;
+      }
+
+      const updateResult = await tx.project.updateMany({
+        where: {
+          id,
+          workspaceId: membership.workspaceId,
+          name: existingProject.name,
+        },
+        data: {
+          name,
+        },
+      });
+
+      if (updateResult.count === 0) {
+        return null;
+      }
+
+      const updated = await tx.project.findFirst({
+        where: {
+          id,
+          workspaceId: membership.workspaceId,
+        },
+      });
+
+      if (!updated) {
+        return null;
+      }
+
+      await createActivity(tx, {
         workspaceId: membership.workspaceId,
-      },
+        actorId: userId,
+        actorName: session.user.name?.trim() || "Unknown user",
+        actorEmail:
+          session.user.email?.trim().toLowerCase() || "unknown",
+        action: "PROJECT_RENAMED",
+        description: `Renamed project "${existingProject.name}" to "${updated.name}".`,
+        metadata: {
+          projectId: updated.id,
+          oldName: existingProject.name,
+          newName: updated.name,
+        },
+      });
+
+      return updated;
     });
 
     if (!updatedProject) {
       return NextResponse.json(
-        { error: "Project not found." },
+        { error: "Project not found or could not be updated." },
         { status: 404 }
       );
     }
@@ -143,7 +174,6 @@ export async function DELETE(
   { params }: RouteContext
 ) {
   try {
-    // 1. Authenticate the user.
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -162,7 +192,6 @@ export async function DELETE(
       );
     }
 
-    // 2. Resolve the active workspace.
     const membership =
       await getActiveWorkspaceMembership(userId);
 
@@ -173,7 +202,6 @@ export async function DELETE(
       );
     }
 
-    // 3. Validate the project ID.
     const { projectId } = await params;
     const id = Number(projectId);
 
@@ -184,28 +212,66 @@ export async function DELETE(
       );
     }
 
-    // 4. Find the project inside the active workspace.
-    const existingProject = await prisma.project.findFirst({
-      where: {
-        id,
-        workspaceId: membership.workspaceId,
-      },
-      include: {
-        _count: {
-          select: { tasks: true },
+    const result = await prisma.$transaction(async (tx) => {
+      const existingProject = await tx.project.findFirst({
+        where: {
+          id,
+          workspaceId: membership.workspaceId,
         },
-      },
+        include: {
+          _count: {
+            select: { tasks: true },
+          },
+        },
+      });
+
+      if (!existingProject) {
+        return "NOT_FOUND" as const;
+      }
+
+      if (existingProject._count.tasks > 0) {
+        return "HAS_TASKS" as const;
+      }
+
+      const deleteResult = await tx.project.deleteMany({
+        where: {
+          id,
+          workspaceId: membership.workspaceId,
+          tasks: {
+            none: {},
+          },
+        },
+      });
+
+      if (deleteResult.count === 0) {
+        return "DELETE_FAILED" as const;
+      }
+
+      await createActivity(tx, {
+        workspaceId: membership.workspaceId,
+        actorId: userId,
+        actorName: session.user.name?.trim() || "Unknown user",
+        actorEmail:
+          session.user.email?.trim().toLowerCase() || "unknown",
+        action: "PROJECT_DELETED",
+        description: `Deleted project "${existingProject.name}".`,
+        metadata: {
+          projectId: existingProject.id,
+          projectName: existingProject.name,
+        },
+      });
+
+      return "DELETED" as const;
     });
 
-    if (!existingProject) {
+    if (result === "NOT_FOUND") {
       return NextResponse.json(
         { error: "Project not found." },
         { status: 404 }
       );
     }
 
-    // 5. Prevent deleting projects that contain tasks.
-    if (existingProject._count.tasks > 0) {
+    if (result === "HAS_TASKS") {
       return NextResponse.json(
         {
           error:
@@ -215,19 +281,7 @@ export async function DELETE(
       );
     }
 
-    // 6. Delete only if the project still belongs to
-    // the active workspace and still has no tasks.
-    const deleteResult = await prisma.project.deleteMany({
-      where: {
-        id,
-        workspaceId: membership.workspaceId,
-        tasks: {
-          none: {},
-        },
-      },
-    });
-
-    if (deleteResult.count === 0) {
+    if (result === "DELETE_FAILED") {
       return NextResponse.json(
         {
           error:

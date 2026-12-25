@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 import { getActiveWorkspaceMembership } from "@/lib/workspace";
+import { createActivity } from "@/lib/activity";
 
 type RouteContext = {
   params: Promise<{
@@ -22,7 +23,6 @@ export async function POST(
   { params }: RouteContext
 ) {
   try {
-    // 1. Check whether the user is logged in.
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -41,7 +41,6 @@ export async function POST(
       );
     }
 
-    // 2. Get the user's active workspace membership.
     const membership = await getActiveWorkspaceMembership(userId);
 
     if (!membership) {
@@ -51,7 +50,6 @@ export async function POST(
       );
     }
 
-    // 3. Validate the project ID.
     const { projectId } = await params;
     const id = Number(projectId);
 
@@ -62,8 +60,16 @@ export async function POST(
       );
     }
 
-    // 4. Validate the request body.
-    const body: unknown = await request.json();
+    let body: unknown;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid request body." },
+        { status: 400 }
+      );
+    }
 
     if (
       typeof body !== "object" ||
@@ -118,23 +124,7 @@ export async function POST(
       );
     }
 
-    // 5. Confirm that this project belongs to the active workspace.
-    const project = await prisma.project.findFirst({
-      where: {
-        id,
-        workspaceId: membership.workspaceId,
-      },
-      select: { id: true },
-    });
-
-    if (!project) {
-      return NextResponse.json(
-        { error: "Project not found." },
-        { status: 404 }
-      );
-    }
-
-    // 6. Validate the calendar date.
+    // Validate the calendar date.
     let parsedDueDate: Date | null = null;
 
     if (dueDate !== "") {
@@ -153,27 +143,71 @@ export async function POST(
       parsedDueDate = candidate;
     }
 
-    // 7. Calculate the next task position.
-    const highestPosition = await prisma.task.aggregate({
-      where: { projectId: id },
-      _max: {
-        position: true,
-      },
+    // Create the task and its activity together.
+    const task = await prisma.$transaction(async (tx) => {
+      const project = await tx.project.findFirst({
+        where: {
+          id,
+          workspaceId: membership.workspaceId,
+        },
+        select: {
+          id: true,
+          name: true,
+        },
+      });
+
+      if (!project) {
+        return null;
+      }
+
+      const highestPosition = await tx.task.aggregate({
+        where: { projectId: id },
+        _max: {
+          position: true,
+        },
+      });
+
+      const createdTask = await tx.task.create({
+        data: {
+          title,
+          status: "TODO",
+          priority: priorityMap[priority as keyof typeof priorityMap],
+          dueDate: parsedDueDate,
+          position: (highestPosition._max.position ?? -1) + 1,
+          projectId: id,
+        },
+      });
+
+      await createActivity(tx, {
+        workspaceId: membership.workspaceId,
+        actorId: userId,
+        actorName: session.user.name?.trim() || "Unknown user",
+        actorEmail:
+          session.user.email?.trim().toLowerCase() || "unknown",
+        action: "TASK_CREATED",
+        description: `Created task "${createdTask.title}" in project "${project.name}".`,
+        metadata: {
+          taskId: createdTask.id,
+          taskTitle: createdTask.title,
+          projectId: project.id,
+          projectName: project.name,
+          priority: createdTask.priority,
+          dueDate: createdTask.dueDate
+            ? createdTask.dueDate.toISOString().slice(0, 10)
+            : null,
+        },
+      });
+
+      return createdTask;
     });
 
-    // 8. Create the task.
-    const task = await prisma.task.create({
-      data: {
-        title,
-        status: "TODO",
-        priority: priorityMap[priority as keyof typeof priorityMap],
-        dueDate: parsedDueDate,
-        position: (highestPosition._max.position ?? -1) + 1,
-        projectId: id,
-      },
-    });
+    if (!task) {
+      return NextResponse.json(
+        { error: "Project not found." },
+        { status: 404 }
+      );
+    }
 
-    // 9. Return the created task.
     return NextResponse.json(
       {
         id: task.id,

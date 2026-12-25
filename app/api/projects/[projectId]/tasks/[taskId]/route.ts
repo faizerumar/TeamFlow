@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 import { getActiveWorkspaceMembership } from "@/lib/workspace";
+import { createActivity } from "@/lib/activity";
 
 type RouteContext = {
   params: Promise<{
@@ -29,7 +30,6 @@ export async function PATCH(
   { params }: RouteContext
 ) {
   try {
-    // 1. Authenticate the user.
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -48,7 +48,6 @@ export async function PATCH(
       );
     }
 
-    // 2. Get the user's active workspace membership.
     const membership = await getActiveWorkspaceMembership(userId);
 
     if (!membership) {
@@ -58,7 +57,6 @@ export async function PATCH(
       );
     }
 
-    // 3. Validate IDs.
     const { projectId, taskId } = await params;
 
     const projectIdNumber = Number(projectId);
@@ -76,7 +74,6 @@ export async function PATCH(
       );
     }
 
-    // 4. Validate request body.
     let body: unknown;
 
     try {
@@ -205,39 +202,139 @@ export async function PATCH(
       );
     }
 
-    // 5. Update only a task belonging to this project
-    // and the user's active workspace.
-    const updateResult = await prisma.task.updateMany({
-      where: {
-        id: taskIdNumber,
-        projectId: projectIdNumber,
-        project: {
-          is: {
-            workspaceId: membership.workspaceId,
+    const updatedTask = await prisma.$transaction(async (tx) => {
+      const existingTask = await tx.task.findFirst({
+        where: {
+          id: taskIdNumber,
+          projectId: projectIdNumber,
+          project: {
+            is: {
+              workspaceId: membership.workspaceId,
+            },
           },
         },
-      },
-      data: updates,
-    });
-
-    if (updateResult.count === 0) {
-      return NextResponse.json(
-        { error: "Task not found in this project." },
-        { status: 404 }
-      );
-    }
-
-    // 6. Retrieve the updated task.
-    const updatedTask = await prisma.task.findFirst({
-      where: {
-        id: taskIdNumber,
-        projectId: projectIdNumber,
-        project: {
-          is: {
-            workspaceId: membership.workspaceId,
+        include: {
+          project: {
+            select: {
+              name: true,
+            },
           },
         },
-      },
+      });
+
+      if (!existingTask) {
+        return null;
+      }
+
+      const changedFields: string[] = [];
+
+      if (
+        updates.title !== undefined &&
+        updates.title !== existingTask.title
+      ) {
+        changedFields.push("title");
+      }
+
+      if (
+        updates.status !== undefined &&
+        updates.status !== existingTask.status
+      ) {
+        changedFields.push("status");
+      }
+
+      if (
+        updates.priority !== undefined &&
+        updates.priority !== existingTask.priority
+      ) {
+        changedFields.push("priority");
+      }
+
+      if (updates.dueDate !== undefined) {
+        const oldDate = existingTask.dueDate?.getTime() ?? null;
+        const newDate = updates.dueDate?.getTime() ?? null;
+
+        if (oldDate !== newDate) {
+          changedFields.push("dueDate");
+        }
+      }
+
+      // Avoid unnecessary updates and duplicate activity records.
+      if (changedFields.length === 0) {
+        return existingTask;
+      }
+
+      const updateResult = await tx.task.updateMany({
+        where: {
+          id: taskIdNumber,
+          projectId: projectIdNumber,
+          project: {
+            is: {
+              workspaceId: membership.workspaceId,
+            },
+          },
+        },
+        data: updates,
+      });
+
+      if (updateResult.count === 0) {
+        return null;
+      }
+
+      const updated = await tx.task.findFirst({
+        where: {
+          id: taskIdNumber,
+          projectId: projectIdNumber,
+          project: {
+            is: {
+              workspaceId: membership.workspaceId,
+            },
+          },
+        },
+      });
+
+      if (!updated) {
+        return null;
+      }
+
+      const action =
+        updates.status === "DONE" &&
+        existingTask.status !== "DONE"
+          ? "TASK_COMPLETED"
+          : "TASK_UPDATED";
+
+      await createActivity(tx, {
+        workspaceId: membership.workspaceId,
+        actorId: userId,
+        actorName: session.user.name?.trim() || "Unknown user",
+        actorEmail:
+          session.user.email?.trim().toLowerCase() || "unknown",
+        action,
+        description:
+          action === "TASK_COMPLETED"
+            ? `Completed task "${updated.title}" in project "${existingTask.project.name}".`
+            : `Updated task "${updated.title}" in project "${existingTask.project.name}".`,
+        metadata: {
+          taskId: updated.id,
+          taskTitle: updated.title,
+          projectId: projectIdNumber,
+          projectName: existingTask.project.name,
+          changedFields,
+          previous: {
+            title: existingTask.title,
+            status: existingTask.status,
+            priority: existingTask.priority,
+            dueDate: existingTask.dueDate?.toISOString() ?? null,
+          },
+          current: {
+            title: updated.title,
+            status: updated.status,
+            priority: updated.priority,
+            dueDate: updated.dueDate?.toISOString() ?? null,
+          },
+        },
+      });
+
+      return updated;
     });
 
     if (!updatedTask) {
@@ -283,7 +380,6 @@ export async function DELETE(
   { params }: RouteContext
 ) {
   try {
-    // 1. Authenticate the user.
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -302,7 +398,6 @@ export async function DELETE(
       );
     }
 
-    // 2. Get the user's active workspace membership.
     const membership = await getActiveWorkspaceMembership(userId);
 
     if (!membership) {
@@ -312,7 +407,6 @@ export async function DELETE(
       );
     }
 
-    // 3. Validate IDs.
     const { projectId, taskId } = await params;
 
     const projectIdNumber = Number(projectId);
@@ -330,21 +424,68 @@ export async function DELETE(
       );
     }
 
-    // 4. Delete only a task belonging to this project
-    // and the user's active workspace.
-    const deleteResult = await prisma.task.deleteMany({
-      where: {
-        id: taskIdNumber,
-        projectId: projectIdNumber,
-        project: {
-          is: {
-            workspaceId: membership.workspaceId,
+    const deleted = await prisma.$transaction(async (tx) => {
+      const existingTask = await tx.task.findFirst({
+        where: {
+          id: taskIdNumber,
+          projectId: projectIdNumber,
+          project: {
+            is: {
+              workspaceId: membership.workspaceId,
+            },
           },
         },
-      },
+        include: {
+          project: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      });
+
+      if (!existingTask) {
+        return false;
+      }
+
+      const deleteResult = await tx.task.deleteMany({
+        where: {
+          id: taskIdNumber,
+          projectId: projectIdNumber,
+          project: {
+            is: {
+              workspaceId: membership.workspaceId,
+            },
+          },
+        },
+      });
+
+      if (deleteResult.count === 0) {
+        return false;
+      }
+
+      await createActivity(tx, {
+        workspaceId: membership.workspaceId,
+        actorId: userId,
+        actorName: session.user.name?.trim() || "Unknown user",
+        actorEmail:
+          session.user.email?.trim().toLowerCase() || "unknown",
+        action: "TASK_DELETED",
+        description: `Deleted task "${existingTask.title}" from project "${existingTask.project.name}".`,
+        metadata: {
+          taskId: existingTask.id,
+          taskTitle: existingTask.title,
+          projectId: projectIdNumber,
+          projectName: existingTask.project.name,
+          status: existingTask.status,
+          priority: existingTask.priority,
+        },
+      });
+
+      return true;
     });
 
-    if (deleteResult.count === 0) {
+    if (!deleted) {
       return NextResponse.json(
         { error: "Task not found in this project." },
         { status: 404 }
