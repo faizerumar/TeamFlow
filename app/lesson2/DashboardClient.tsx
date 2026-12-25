@@ -1542,6 +1542,70 @@ if (!cancelled) {
     0
   );
 
+
+const inProgressTasks = projects.reduce(
+  (total, project) =>
+    total +
+    project.tasks.filter((task) => task.status === "In Progress").length,
+  0
+);
+
+const todoTasks = projects.reduce(
+  (total, project) =>
+    total +
+    project.tasks.filter((task) => task.status === "To Do").length,
+  0
+);
+
+const highPriorityTasks = projects.reduce(
+  (total, project) =>
+    total +
+    project.tasks.filter((task) => task.priority === "High").length,
+  0
+);
+
+const mediumPriorityTasks = projects.reduce(
+  (total, project) =>
+    total +
+    project.tasks.filter((task) => task.priority === "Medium").length,
+  0
+);
+
+const lowPriorityTasks = projects.reduce(
+  (total, project) =>
+    total +
+    project.tasks.filter((task) => task.priority === "Low").length,
+  0
+);
+
+const completionRate =
+  totalTasks === 0
+    ? 0
+    : Math.round((completedTasks / totalTasks) * 100);
+
+
+const completedStop =
+  totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+
+const inProgressStop =
+  totalTasks > 0
+    ? ((completedTasks + inProgressTasks) / totalTasks) * 100
+    : 0;
+
+const priorityTotal =
+  highPriorityTasks + mediumPriorityTasks + lowPriorityTasks;
+
+const highPriorityStop =
+  priorityTotal > 0
+    ? (highPriorityTasks / priorityTotal) * 100
+    : 0;
+
+const mediumPriorityStop =
+  priorityTotal > 0
+    ? ((highPriorityTasks + mediumPriorityTasks) / priorityTotal) * 100
+    : 0;
+
+
   // ========================================
   // 12. SEARCH AND FILTER PROJECTS
   // ========================================
@@ -2189,16 +2253,9 @@ if (!cancelled) {
         In Progress
       </p>
 
-      <h3 className="mt-3 text-3xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
-        {projects.reduce(
-          (total, project) =>
-            total +
-            project.tasks.filter(
-              (task) => task.status === "In Progress"
-            ).length,
-          0
-        )}
-      </h3>
+     <h3 className="mt-3 text-3xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
+  {inProgressTasks}
+</h3>
 
       <p className="mt-2 text-xs font-semibold text-[var(--muted)]">
         Currently being worked on
@@ -2214,16 +2271,9 @@ if (!cancelled) {
         To Do
       </p>
 
-      <h3 className="mt-3 text-3xl font-bold tracking-tight text-[var(--foreground)]">
-        {projects.reduce(
-          (total, project) =>
-            total +
-            project.tasks.filter(
-              (task) => task.status === "To Do"
-            ).length,
-          0
-        )}
-      </h3>
+     <h3 className="mt-3 text-3xl font-bold tracking-tight text-[var(--foreground)]">
+  {todoTasks}
+</h3>
 
       <p className="mt-2 text-xs font-semibold text-[var(--muted)]">
         Waiting to be started
@@ -2234,7 +2284,240 @@ if (!cancelled) {
 </div>
 
 
-            {/* BACKUP AND RESTORE */}
+
+{/* ANALYTICS SECTION */}
+
+<section className="mb-8 space-y-5">
+
+  {/* SECTION HEADER */}
+
+  <div>
+    <h2 className="text-xl font-bold text-[var(--foreground)]">
+      Workspace Analytics
+    </h2>
+    <p className="mt-1 text-sm text-[var(--muted)]">
+      Visual insights into task completion, priorities and project progress.
+    </p>
+  </div>
+
+  {/* DONUT CHARTS */}
+
+  <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+
+    {/* TASK STATUS */}
+
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+
+      <h3 className="text-base font-semibold text-[var(--foreground)]">
+        Task Status
+      </h3>
+
+      <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row sm:justify-around">
+
+        <div
+          role="img"
+          aria-label={`Task completion: ${completionRate}%`}
+          className="flex h-40 w-40 shrink-0 items-center justify-center rounded-full"
+          style={{
+            background:
+              totalTasks > 0
+                ? `conic-gradient(#16a34a 0% ${completedStop}%, #d97706 ${completedStop}% ${inProgressStop}%, var(--primary) ${inProgressStop}% 100%)`
+                : "conic-gradient(var(--border) 0% 100%)",
+          }}
+        >
+          <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-[var(--surface)]">
+            <span className="text-3xl font-bold text-[var(--foreground)]">
+              {completionRate}%
+            </span>
+            <span className="text-xs text-[var(--muted)]">
+              Completed
+            </span>
+          </div>
+        </div>
+
+        <div className="w-full space-y-4 sm:w-auto">
+
+          <div className="flex items-center justify-between gap-8">
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full bg-green-600" />
+              <span className="text-sm text-[var(--muted)]">Completed</span>
+            </div>
+            <span className="font-semibold text-[var(--foreground)]">
+              {completedTasks}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-8">
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full bg-amber-500" />
+              <span className="text-sm text-[var(--muted)]">In Progress</span>
+            </div>
+            <span className="font-semibold text-[var(--foreground)]">
+              {inProgressTasks}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-8">
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full bg-[var(--primary)]" />
+              <span className="text-sm text-[var(--muted)]">To Do</span>
+            </div>
+            <span className="font-semibold text-[var(--foreground)]">
+              {todoTasks}
+            </span>
+          </div>
+
+          <div className="border-t border-[var(--border)] pt-3">
+            <p className="text-xs text-[var(--muted)]">
+              Total tasks: <strong>{totalTasks}</strong>
+            </p>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    {/* PRIORITY DISTRIBUTION */}
+
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+
+      <h3 className="text-base font-semibold text-[var(--foreground)]">
+        Priority Distribution
+      </h3>
+
+      <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row sm:justify-around">
+
+        <div
+          role="img"
+          aria-label="Task priority distribution"
+          className="flex h-40 w-40 shrink-0 items-center justify-center rounded-full"
+          style={{
+            background:
+              priorityTotal > 0
+                ? `conic-gradient(#dc2626 0% ${highPriorityStop}%, #d97706 ${highPriorityStop}% ${mediumPriorityStop}%, #64748b ${mediumPriorityStop}% 100%)`
+                : "conic-gradient(var(--border) 0% 100%)",
+          }}
+        >
+          <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-[var(--surface)]">
+            <span className="text-3xl font-bold text-[var(--foreground)]">
+              {priorityTotal}
+            </span>
+            <span className="text-xs text-[var(--muted)]">
+              Priorities
+            </span>
+          </div>
+        </div>
+
+        <div className="w-full space-y-4 sm:w-auto">
+
+          <div className="flex items-center justify-between gap-8">
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full bg-red-600" />
+              <span className="text-sm text-[var(--muted)]">High</span>
+            </div>
+            <span className="font-semibold text-[var(--foreground)]">
+              {highPriorityTasks}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-8">
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full bg-amber-500" />
+              <span className="text-sm text-[var(--muted)]">Medium</span>
+            </div>
+            <span className="font-semibold text-[var(--foreground)]">
+              {mediumPriorityTasks}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-8">
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-full bg-slate-500" />
+              <span className="text-sm text-[var(--muted)]">Low</span>
+            </div>
+            <span className="font-semibold text-[var(--foreground)]">
+              {lowPriorityTasks}
+            </span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  {/* PROJECT PROGRESS */}
+
+  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+
+    <h3 className="text-base font-semibold text-[var(--foreground)]">
+      Project Progress
+    </h3>
+
+    <p className="mt-1 text-sm text-[var(--muted)]">
+      Compare completion across your projects.
+    </p>
+
+    <div className="mt-6 space-y-5">
+
+      {projects.length === 0 ? (
+        <p className="text-sm text-[var(--muted)]">
+          No projects available yet.
+        </p>
+      ) : (
+        projects.map((project) => {
+          const projectTotalTasks = project.tasks.length;
+
+          const projectCompletedTasks = project.tasks.filter(
+            (task) => task.status === "Done"
+          ).length;
+
+          const projectProgress =
+            projectTotalTasks > 0
+              ? Math.round(
+                  (projectCompletedTasks / projectTotalTasks) * 100
+                )
+              : 0;
+
+          return (
+            <div key={project.id}>
+
+              <div className="mb-2 flex items-center justify-between gap-3">
+
+                <span className="truncate text-sm font-medium text-[var(--foreground)]">
+                  {project.name}
+                </span>
+
+                <span className="shrink-0 text-sm font-semibold text-[var(--muted)]">
+                  {projectProgress}%
+                </span>
+
+              </div>
+
+              <div className="h-2.5 overflow-hidden rounded-full bg-[var(--border)]">
+
+                <div
+                  className="h-full rounded-full bg-[var(--primary)] transition-all duration-500"
+                  style={{ width: `${projectProgress}%` }}
+                />
+
+              </div>
+
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                {projectCompletedTasks} of {projectTotalTasks} tasks completed
+              </p>
+
+            </div>
+          );
+        })
+      )}
+
+    </div>
+  </div>
+
+</section>
+
+{/* END ANALYTICS SECTION */}
 
 
 {/* BACKUP AND RESTORE */}
