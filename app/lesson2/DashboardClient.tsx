@@ -2141,145 +2141,185 @@ if (!cancelled) {
 
             {/* BACKUP AND RESTORE */}
 
-            <section className="mb-8 rounded-xl bg-white p-4 shadow-sm sm:p-6">
-              <h2 className="mb-2 text-xl font-bold text-slate-900">
-                Backup & Restore
-              </h2>
 
-              <p className="mb-5 text-sm text-slate-500">
-                Download a copy of your projects or restore projects from a
-                previously saved TeamFlow backup.
-              </p>
+{/* BACKUP AND RESTORE */}
 
-              <div className="grid gap-5 md:grid-cols-2">
+<section className="mb-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm sm:p-7">
 
-                {/* EXPORT BACKUP */}
+  {/* SECTION HEADER */}
 
-                <div className="rounded-lg border border-slate-200 p-4">
-                  <h3 className="mb-2 font-semibold text-slate-800">
-                    Download Backup
-                  </h3>
+  <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 
-                  <p className="mb-4 text-sm text-slate-500">
-                    Download all current projects and tasks from PostgreSQL
-                    as a JSON file.
-                  </p>
+    <div>
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--primary-soft)] font-bold text-[var(--primary-muted)]">
+          B
+        </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void exportBackup()}
-                    disabled={isExporting || isImporting}
-                    className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {isExporting ? "Preparing Backup..." : "Download Backup"}
-                  </button>
-                </div>
+        <h2 className="text-xl font-bold text-[var(--foreground)]">
+          Backup & Restore
+        </h2>
+      </div>
 
-                {/* IMPORT BACKUP */}
+      <p className="mt-2 text-sm text-[var(--muted)]">
+        Protect your workspace data and restore projects when needed.
+      </p>
+    </div>
 
-                <div className="rounded-lg border border-slate-200 p-4">
-                  <h3 className="mb-2 font-semibold text-slate-800">
-                    Restore Backup
-                  </h3>
+    <span className="w-fit rounded-full bg-[var(--primary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--primary-muted)]">
+      JSON Backup
+    </span>
 
-                  <p className="mb-4 text-sm text-slate-500">
-                    Select a previously downloaded TeamFlow JSON backup.
-                    Review its contents before restoring.
-                  </p>
+  </div>
 
-                  <input
-                    type="file"
-                    accept=".json,application/json"
-                    disabled={isImporting || isExporting}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
+  <div className="grid gap-5 md:grid-cols-2">
 
-                      if (file) {
-                        void previewBackup(file);
-                      } else {
-                        setBackupFile(null);
-                        setBackupPreview(null);
-                      }
-                    }}
-                    aria-label="Select TeamFlow backup file"
-                    className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-medium file:text-slate-700 hover:file:bg-slate-200"
-                  />
+    {/* EXPORT BACKUP */}
 
-                  {backupFile && (
-                    <p className="mt-3 break-all text-xs text-slate-500">
-                      Selected file: {backupFile.name}
-                    </p>
-                  )}
-                </div>
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-5">
 
-              </div>
+      <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-lg font-bold text-[var(--primary-muted)]">
+        ↓
+      </div>
 
-              {/* BACKUP PREVIEW */}
+      <h3 className="text-base font-bold text-[var(--foreground)]">
+        Download Backup
+      </h3>
 
-              {backupPreview && (
-                <div className="mt-5 rounded-lg border border-blue-200 bg-blue-50 p-4">
-                  <h3 className="mb-3 font-semibold text-blue-900">
-                    Backup Preview
-                  </h3>
+      <p className="mt-2 min-h-12 text-sm leading-6 text-[var(--muted)]">
+        Download all current projects and tasks from PostgreSQL as a JSON file.
+      </p>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-sm text-blue-700">
-                        Projects
-                      </p>
-                      <p className="text-2xl font-bold text-blue-900">
-                        {backupPreview.totalProjects}
-                      </p>
-                    </div>
+      <button
+        type="button"
+        onClick={() => void exportBackup()}
+        disabled={isExporting || isImporting}
+        className="mt-5 w-full rounded-lg bg-[var(--primary)] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+      >
+        {isExporting ? "Preparing Backup..." : "Download Backup"}
+      </button>
 
-                    <div>
-                      <p className="text-sm text-blue-700">
-                        Tasks
-                      </p>
-                      <p className="text-2xl font-bold text-blue-900">
-                        {backupPreview.totalTasks}
-                      </p>
-                    </div>
-                  </div>
+    </div>
 
-                  <p className="mt-3 text-xs text-blue-800">
-                    Restoring will add these records to your existing
-                    workspace. Existing projects will not be deleted.
-                  </p>
+    {/* IMPORT BACKUP */}
 
-                  <button
-                    type="button"
-                    onClick={() => void restoreBackup()}
-                    disabled={isImporting || isExporting}
-                    className="mt-4 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {isImporting ? "Restoring Backup..." : "Restore Backup"}
-                  </button>
-                </div>
-              )}
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-5">
 
-              {/* SUCCESS MESSAGE */}
+      <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-lg font-bold text-[var(--primary-muted)]">
+        ↑
+      </div>
 
-              {backupMessage && (
-                <div
-                  className="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800"
-                  role="status"
-                >
-                  {backupMessage}
-                </div>
-              )}
+      <h3 className="text-base font-bold text-[var(--foreground)]">
+        Restore Backup
+      </h3>
 
-              {/* ERROR MESSAGE */}
+      <p className="mt-2 min-h-12 text-sm leading-6 text-[var(--muted)]">
+        Select a previously downloaded TeamFlow JSON backup and review its contents.
+      </p>
 
-              {backupError && (
-                <div
-                  className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-                  role="alert"
-                >
-                  {backupError}
-                </div>
-              )}
-            </section>
+      <input
+        type="file"
+        accept=".json,application/json"
+        disabled={isImporting || isExporting}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+
+          if (file) {
+            void previewBackup(file);
+          } else {
+            setBackupFile(null);
+            setBackupPreview(null);
+          }
+        }}
+        aria-label="Select TeamFlow backup file"
+        className="mt-5 block w-full text-sm text-[var(--muted)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--primary-soft)] file:px-4 file:py-2.5 file:font-semibold file:text-[var(--primary-muted)] hover:file:opacity-80 disabled:opacity-50"
+      />
+
+      {backupFile && (
+        <p className="mt-3 break-all text-xs text-[var(--muted)]">
+          Selected file: {backupFile.name}
+        </p>
+      )}
+
+    </div>
+
+  </div>
+
+  {/* BACKUP PREVIEW */}
+
+  {backupPreview && (
+    <div className="mt-6 rounded-xl border border-[var(--primary-muted)]/40 bg-[var(--primary-soft)] p-5">
+
+      <h3 className="font-bold text-[var(--foreground)]">
+        Backup Preview
+      </h3>
+
+      <p className="mt-1 text-sm text-[var(--muted)]">
+        Review the backup contents before restoring.
+      </p>
+
+      <div className="mt-4 grid grid-cols-2 gap-4">
+
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-sm text-[var(--muted)]">
+            Projects
+          </p>
+          <p className="mt-1 text-2xl font-bold text-[var(--foreground)]">
+            {backupPreview.totalProjects}
+          </p>
+        </div>
+
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-sm text-[var(--muted)]">
+            Tasks
+          </p>
+          <p className="mt-1 text-2xl font-bold text-[var(--foreground)]">
+            {backupPreview.totalTasks}
+          </p>
+        </div>
+
+      </div>
+
+      <p className="mt-4 text-sm leading-6 text-[var(--muted)]">
+        Restoring will add these records to your existing workspace.
+        Existing projects will not be deleted.
+      </p>
+
+      <button
+        type="button"
+        onClick={() => void restoreBackup()}
+        disabled={isImporting || isExporting}
+        className="mt-5 rounded-lg bg-[var(--primary)] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {isImporting ? "Restoring Backup..." : "Restore Backup"}
+      </button>
+
+    </div>
+  )}
+
+  {/* SUCCESS MESSAGE */}
+
+  {backupMessage && (
+    <div
+      className="mt-5 rounded-lg border border-green-300 bg-green-50 p-4 text-sm font-medium text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-300"
+      role="status"
+    >
+      {backupMessage}
+    </div>
+  )}
+
+  {/* ERROR MESSAGE */}
+
+  {backupError && (
+    <div
+      className="mt-5 rounded-lg border border-red-300 bg-red-50 p-4 text-sm font-medium text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
+      role="alert"
+    >
+      {backupError}
+    </div>
+  )}
+
+</section>
 
 
             {/* CREATE NEW PROJECT */}
